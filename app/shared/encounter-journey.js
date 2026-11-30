@@ -342,7 +342,7 @@ function timelineItemHtml(n, refs, extra = null, pos = null) {
 }
 
 // Strip + "before your next encounter" + the full list, one per encounter.
-export function studentTimelineHtml(track, { title = 'Sua linha de encontros', extras = null } = {}) {
+export function studentTimelineHtml(track, { title = 'Sua linha de encontros', extras = null, paper = false } = {}) {
   if (!track?.nodes.length) return '';
   const cur = track.nodes.find((n) => n.state === 'current');
   const curPos = cur ? track.nodes.indexOf(cur) + 1 : null;
@@ -351,6 +351,16 @@ export function studentTimelineHtml(track, { title = 'Sua linha de encontros', e
     : !cur.homework.length ? `<p class="text-sm text-white/60">Nada a concluir antes do Encontro ${curPos}. É só comparecer!</p>`
     : pending.length ? `<p class="text-sm text-white/60">Para o <b>Encontro ${curPos}</b>, falta concluir: ${pending.map((h) => `<a href="${esc(h.route || '#')}" style="color:var(--cream);text-decoration:underline;text-underline-offset:3px;">${esc(h.title)}</a>`).join(', ')}.</p>`
     : `<p class="text-sm" style="color:#8fae8b;">✓ Lição de casa do Encontro ${curPos} concluída. Tudo pronto para o encontro!</p>`;
+  if (paper) {
+    // Redesigned student pages: just the encounter list, on a cream panel.
+    return `
+    <section class="os-paper os-enc-paper enc-timeline">
+      <h2 class="os-paper-title os-serif">Seus encontros</h2>
+      <p class="os-paper-sub">Atividades, entregas, combinados e gravações de cada encontro.</p>
+      <div class="os-enc-next">${nextNote}</div>
+      <div class="enc-tl-list">${track.nodes.map((n, i) => timelineItemHtml(n, track.refs, extras?.get(n.def.number), i + 1)).join('')}</div>
+    </section>`;
+  }
   return `
     ${studentTrackHtml(track.nodes.map(({ def, state, hw }) => ({ def, state, hw })), { title, student: true, subtitle: cur ? `Agora: Encontro ${curPos} de ${track.nodes.length}` : 'Todos os encontros concluídos' })}
     <div class="card mb-6 enc-timeline">

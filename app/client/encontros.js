@@ -33,7 +33,47 @@ async function loadStudentTrack(items) {
 }
 // Student-facing title: "E3 — Imagem…" → "Encontro 2" in HER order.
 let tt = (t) => t;
-const studentTrackSection = (track, extras) => studentTimelineHtml(track, { extras });
+const studentTrackSection = (track, extras) => studentTimelineHtml(track, { extras, paper: true });
+import { icon } from '../shared/icons.js';
+const fmtDayShort = (iso) => { const d = new Date(iso); return `${d.getDate()} ${d.toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '')}. ${d.getFullYear()}`; };
+const fmtHourShort = (iso) => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+// Summary strip + cream journey track (Nov 2026 redesign).
+function encStripHtml(track, items, upcoming) {
+  const held = track ? track.nodes.filter((n) => n.state === 'done').length : items.filter((it) => it.type === 'individual_meeting' && it.status === 'completed').length;
+  const total = track ? track.nodes.length : 0;
+  const pct = total ? Math.round((held / total) * 100) : 0;
+  const groups = items.filter((it) => it.type === 'group_meeting' && it.status === 'completed').length;
+  const next = upcoming[0];
+  const r = 34; const c = 2 * Math.PI * r;
+  return `
+    <section class="os-cstats">
+      <div class="os-cstat"><div class="os-ring"><svg width="84" height="84" viewBox="0 0 84 84"><circle cx="42" cy="42" r="${r}" stroke="rgba(255,236,210,.1)" stroke-width="7" fill="none"/><circle cx="42" cy="42" r="${r}" stroke="#e2b677" stroke-width="7" fill="none" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - pct / 100)}" transform="rotate(-90 42 42)"/></svg><span>${total ? `${held}/${total}` : held}</span></div>
+        <div class="min-w-0"><p class="os-cstat-h">Encontros individuais</p><p class="os-cstat-sub">${total ? `${held} de ${total} realizados` : `${held} realizado${held === 1 ? '' : 's'}`}</p></div></div>
+      <div class="os-cstat">${icon('calendar', 34)}<div class="min-w-0"><p class="os-cstat-sub">Próximo encontro</p>${next
+        ? `<p class="os-cstat-h">${escText(tt(next.title))}</p><p class="os-cstat-gold">${fmtDayShort(next.item_date)} • ${fmtHourShort(next.item_date)}${isValidHttpUrl(next.online_link) ? ` • <a ${externalLinkAttrs(next.online_link)} style="color:inherit;text-decoration:underline;">Entrar</a>` : ''}</p>`
+        : '<p class="os-cstat-h">Ainda não agendado</p><p class="os-cstat-sub">A Nay avisa assim que marcar.</p>'}</div></div>
+      <div class="os-cstat">${icon('users', 32)}<div class="min-w-0"><p class="os-cstat-h">Encontros em grupo</p><p class="os-cstat-sub">${groups} realizado${groups === 1 ? '' : 's'} · ilimitados no programa</p></div></div>
+    </section>`;
+}
+function encTrackHtml(track, items) {
+  if (!track?.nodes.length) return '';
+  const dateFor = (n) => {
+    const m = items.filter((it) => it.type === 'individual_meeting' && it.status !== 'cancelled' && encounterNumber(it.title) === n.def.number).sort((a, b) => new Date(b.item_date) - new Date(a.item_date))[0];
+    return m && (n.state === 'done' || m.status === 'upcoming') ? fmtDayShort(m.item_date) : '';
+  };
+  return `
+    <section class="os-paper os-ctrack">
+      <h2 class="os-paper-title os-serif">Sua jornada na PERSEA</h2>
+      <div class="os-ctrack-row">
+        ${track.nodes.map((n, i) => `
+          <button type="button" data-encounter-open="${n.def.number}" class="os-cnode os-cnode-${n.state}" style="background:none;border:0;cursor:pointer;">
+            <span class="os-cnode-dot">${n.state === 'done' ? icon('check', 20) : i + 1}</span>
+            <span class="os-cnode-name">Encontro ${i + 1}</span>
+            ${dateFor(n) ? `<span class="os-cnode-date">${dateFor(n)}</span>` : ''}
+          </button>`).join('')}
+      </div>
+    </section>`;
+}
 
 // Under each encounter of her timeline: the meeting itself (date, link,
 // recording + transcription), the deliverables with their real links and
@@ -540,24 +580,29 @@ async function render() {
   const upcoming = items.filter((it) => it.status === 'upcoming' && new Date(it.item_date) >= now).sort((a, b) => new Date(a.item_date) - new Date(b.item_date));
   const past = items.filter((it) => (it.status !== 'upcoming' || new Date(it.item_date) < now) && !inTimeline(it)).sort((a, b) => new Date(b.item_date) - new Date(a.item_date));
 
+  const nonTimelineUpcoming = upcoming.filter((it) => !inTimeline(it));
   content.innerHTML = `
-    <div class="mb-8">
-      <p class="text-white/40 text-sm mb-1">Encontros</p>
-      <h1 class="text-3xl font-serif">Seus Encontros</h1>
-    </div>
+    <header class="os-chero">
+      <p class="os-chero-kicker">Encontros</p>
+      <h1 class="os-chero-title">Seus Encontros</h1>
+      <p class="os-chero-desc">Tudo o que já combinamos, o que vem a seguir e as gravações de cada encontro.</p>
+    </header>
+    ${encStripHtml(track, items, upcoming)}
     ${isAscensaoMarca ? card(`
       <p class="text-sm mb-2" style="color:var(--gold);">Como seus encontros são marcados</p>
       <p class="text-sm mb-2" style="color:var(--muted);">O Encontro E1 (Diagnóstico) é realizado depois que a equipe analisa o material que você preencheu.</p>
       <p class="text-sm" style="color:var(--muted);">O Encontro E3 é marcado com a equipe depois do envio das imagens solicitadas na Análise da Imagem Atual.</p>
     `, 'mb-6') : ''}
+    ${encounterRequestsHtml}
+    ${track ? encTrackHtml(track, items) : ''}
     ${latestCombinadosCard(items)}
     ${recordingsFolderCard()}
-    ${studentTrackSection(track, extras)}
-    ${encounterRequestsHtml}
-    <div id="meeting-request-card" class="mb-8"></div>
-    ${usageSummary(items, planned)}
-    <p class="text-xs uppercase mb-4" style="color:var(--muted); letter-spacing:.12em;">Próximos</p>
-    ${upcoming.length ? upcoming.map((it) => meetingCard(it, recordingByAgendaId, driveArtifacts)).join('') : card('<p class="text-sm" style="color:var(--muted);">Nenhum encontro agendado no momento — Nay avisa por aqui assim que marcar o próximo.</p>', 'mb-5')}
+    ${track ? studentTrackSection(track, extras) : ''}
+    ${track ? '' : usageSummary(items, planned)}
+    ${track
+      ? (nonTimelineUpcoming.length ? `<h2 class="os-section-h mt-8">Próximos encontros em grupo e check-ins</h2>${nonTimelineUpcoming.map((it) => meetingCard(it, recordingByAgendaId, driveArtifacts)).join('')}` : '')
+      : `<p class="text-xs uppercase mb-4" style="color:var(--muted); letter-spacing:.12em;">Próximos</p>
+        ${upcoming.length ? upcoming.map((it) => meetingCard(it, recordingByAgendaId, driveArtifacts)).join('') : card('<p class="text-sm" style="color:var(--muted);">Nenhum encontro agendado no momento — Nay avisa por aqui assim que marcar o próximo.</p>', 'mb-5')}`}
 
     ${recordingsCard(looseFiles || [])}
 
@@ -565,6 +610,7 @@ async function render() {
       <p class="text-xs uppercase mb-4 mt-10" style="color:var(--muted); letter-spacing:.12em;">${track ? 'Outros encontros anteriores' : 'Anteriores'}</p>
       ${past.map((it) => meetingCard(it, recordingByAgendaId, driveArtifacts)).join('')}
     ` : ''}
+    <div id="meeting-request-card" class="mt-8"></div>
   `;
 
   wireEncounterRequestFormsReal(content, render);
