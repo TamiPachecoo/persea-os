@@ -1336,3 +1336,47 @@ body.os-staff .os-fold{ padding:0; height:auto; overflow:visible; }
 .os-fold-body{ padding:0 22px 20px 45px; }
 .os-fold:not([open]):hover{ border-color:rgba(232,195,139,.3); }
 @media (max-width:760px){ .os-fold > summary{ flex-wrap:wrap; padding:16px; } .os-fold-meta{ width:100%; justify-content:flex-start; padding-left:25px; } .os-fold-body{ padding:0 16px 16px; } }
+
+/* ======================================================================
+   Staff tabs — dropdowns are cream "paper" panels, inside and out.
+   The colour variables the old markup uses inline (--cream, --muted,
+   --gold, --line, --terracotta) are redefined for the panel, and the
+   Tailwind white-on-dark utilities are mapped to the paper palette.
+   ====================================================================== */
+body.os-staff .os-fold{
+  --cream:#2b1e15; --muted:#7d6a5a; --gold:#8a5b22; --line:rgba(70,45,20,.13); --terracotta:#a35a2a; --card:#fff;
+  --os-text:#2b1e15; --os-muted:#7d6a5a; --os-line:rgba(70,45,20,.13);
+  background:var(--os-paper); color:var(--os-paper-ink); border:0; border-radius:20px; box-shadow:0 22px 46px -30px rgba(0,0,0,.85);
+}
+body.os-staff .os-fold:not([open]):hover{ box-shadow:0 0 0 1px rgba(196,140,70,.45), 0 22px 46px -30px rgba(0,0,0,.85); }
+.os-fold > summary::before{ border-color:#b07b3c; }
+.os-fold .os-fold-title, .os-fold .os-fold-title .font-serif{ color:var(--os-paper-ink); }
+.os-fold .os-fold-sub{ color:var(--os-paper-muted); }
+.os-fold-body{ border-top:1px solid var(--os-paper-line); padding-top:18px; }
+/* text */
+.os-fold .text-white, .os-fold .text-white\/80, .os-fold .text-white\/70, .os-fold .font-serif, .os-fold .font-medium{ color:var(--os-paper-ink) !important; }
+.os-fold .text-white\/60, .os-fold .text-white\/50, .os-fold .text-white\/40{ color:var(--os-paper-muted) !important; }
+.os-fold .text-white\/30, .os-fold .text-white\/20{ color:#9c8a7a !important; }
+.os-fold label{ color:var(--os-paper-muted); }
+.os-fold a:not([class]){ color:#7a4f1d; }
+/* surfaces & lines */
+.os-fold .border-white\/5, .os-fold .border-white\/10, .os-fold .divide-y > * + *{ border-color:var(--os-paper-line) !important; }
+.os-fold .bg-white\/5, .os-fold .hover\:bg-white\/5:hover{ background:rgba(70,45,20,.05) !important; }
+.os-fold .card{ background:rgba(255,255,255,.55); border-color:var(--os-paper-line); box-shadow:none; }
+.os-fold .rounded[style*="rgba(255,255,255,.03)"], .os-fold [style*="background:rgba(255,255,255,.03)"]{ background:rgba(255,255,255,.55) !important; }
+.os-fold [style*="background:rgba(201,169,110,.06)"]{ background:rgba(214,168,102,.12) !important; }
+/* form controls */
+body.os-staff .os-fold .field{ background:#fff; color:var(--os-paper-ink); border-color:rgba(70,45,20,.18); }
+body.os-staff .os-fold .field::placeholder{ color:#a8988a; }
+body.os-staff .os-fold .field:focus{ border-color:#c48c46; box-shadow:0 0 0 3px rgba(196,140,70,.18); }
+/* buttons */
+body.os-staff .os-fold .btn-ghost{ color:var(--os-paper-ink); border-color:rgba(70,45,20,.2); background:rgba(255,255,255,.7); }
+body.os-staff .os-fold .btn-ghost:hover{ background:#fff; border-color:#c48c46; }
+.os-fold .btn-text{ color:#8a6a4d; }
+.os-fold .btn-text:hover{ color:var(--os-paper-ink); }
+/* tags */
+body.os-staff .os-fold .badge-completed{ background:rgba(143,174,139,.22); color:#3f6b39; border-color:rgba(76,116,70,.4); }
+body.os-staff .os-fold .badge-progress{ background:rgba(214,168,102,.22); color:#8a5b22; border-color:rgba(184,134,58,.45); }
+body.os-staff .os-fold .badge-locked{ background:rgba(70,45,20,.06); color:var(--os-paper-muted); border-color:rgba(70,45,20,.15); }
+.os-fold .enc-order-btn{ background:#fff; color:var(--os-paper-ink); border:1px solid var(--os-paper-line); }
+.os-fold input[type=checkbox], .os-fold input[type=radio]{ accent-color:#b07b3c; }
