@@ -76,6 +76,48 @@ export async function savePlan(clientId, { encounterOrder, currentEncounter }, p
   }, { onConflict: 'client_id' });
 }
 
+// --- Per-student content (Nov 2026) ------------------------------------
+// Each student has different needs, so Nay can rewrite any encounter just
+// for her (client_encounter_plans.encounter_custom, keyed by number):
+//   focus    — what will be worked on in it (replaces the standard purpose)
+//   homework — app activities she finishes before it (slugs)
+//   bring    — anything else she must prepare/bring (free text lines)
+//   released — what Nay hands her there (free text lines)
+// A missing key means the standard program content. withPlan(refs, plan)
+// returns refs with her overrides applied, so every reader of refs
+// (homeworkFor, teamDeliverablesFor, the timelines) follows her version.
+export function encounterCustom(plan, number) {
+  const c = plan?.encounter_custom?.[String(number)];
+  return c && typeof c === 'object' ? c : null;
+}
+export function withPlan(refs, plan) {
+  const custom = plan?.encounter_custom || {};
+  const keys = Object.keys(custom).filter((k) => custom[k] && typeof custom[k] === 'object');
+  if (!refs || !keys.length) return refs;
+  const homeworkByNumber = new Map(refs.homeworkByNumber);
+  const releasedByNumber = new Map();
+  const focusByNumber = new Map();
+  const bringByNumber = new Map();
+  keys.forEach((k) => {
+    const n = Number(k); const c = custom[k];
+    if (Array.isArray(c.homework)) homeworkByNumber.set(n, c.homework);
+    if (Array.isArray(c.released)) releasedByNumber.set(n, c.released.filter(Boolean));
+    if (Array.isArray(c.bring)) bringByNumber.set(n, c.bring.filter(Boolean));
+    if (String(c.focus || '').trim()) focusByNumber.set(n, String(c.focus).trim());
+  });
+  return { ...refs, homeworkByNumber, releasedByNumber, focusByNumber, bringByNumber, customNumbers: new Set(keys.map(Number)) };
+}
+export const isCustomEncounter = (number, refs) => !!refs?.customNumbers?.has(number);
+export const encounterFocus = (number, refs) => refs?.focusByNumber?.get(number) || refs?.defByNumber?.get(number)?.purpose || '';
+export const encounterBring = (number, refs) => refs?.bringByNumber?.get(number) || [];
+export async function saveEncounterCustom(clientId, plan, number, content, profileId) {
+  const next = { ...(plan?.encounter_custom || {}) };
+  if (content) next[String(number)] = content; else delete next[String(number)];
+  return supabase.from('client_encounter_plans').upsert({
+    client_id: clientId, encounter_custom: next, updated_by: profileId || null, updated_at: new Date().toISOString(),
+  }, { onConflict: 'client_id' });
+}
+
 // Sorts defs by a custom order; anything not named keeps its default place
 // after the named ones.
 export function orderDefs(defs, order) {
@@ -148,6 +190,9 @@ export function homeworkFor(number, refs, activityStatus = null) {
 }
 export function teamDeliverablesFor(number, refs) {
   const material = ENCOUNTER_MATERIALS[number];
+  if (refs.releasedByNumber?.has(number)) {
+    return { prep: refs.prepByNumber.get(number) || [], released: refs.releasedByNumber.get(number) };
+  }
   return {
     prep: refs.prepByNumber.get(number) || [],
     // E3's materials are the Projeto de Imagem guides Nay chooses per
@@ -165,7 +210,7 @@ export function homeworkProgress(list) {
 // The detail for one encounter. audience: 'admin' | 'assistant' | 'client'.
 // The student sees her homework and what she receives; the team also sees
 // what must be ready on their side.
-export function encounterDetailHtml({ def, homework, deliverables, audience = 'admin', activityHref = null, positionLabel = '' }) {
+export function encounterDetailHtml({ def, homework, deliverables, audience = 'admin', activityHref = null, positionLabel = '', focus = null, bring = [], custom = false }) {
   const isClient = audience === 'client';
   const hwDone = homework.filter((h) => h.completed).length;
   const hwRows = homework.length ? homework.map((h) => {
@@ -204,11 +249,12 @@ export function encounterDetailHtml({ def, homework, deliverables, audience = 'a
         ${positionLabel ? `<span class="text-xs" style="color:var(--gold);">${esc(positionLabel)}</span>` : ''}
         ${!isClient && def.led_by_role === 'assistant' ? '<span class="badge badge-progress" style="font-size:10px;">Conduzido pela assistente</span>' : ''}
       </div>
-      <p class="text-sm text-white/50 mb-5">${esc(def.purpose)}</p>
+      ${!isClient && custom ? '<p class="text-xs mb-2" style="color:var(--gold);">✎ Personalizado para esta cliente</p>' : ''}
+      <p class="text-sm text-white/50 mb-5" style="white-space:pre-line;">${esc(focus ?? def.purpose)}</p>
       ${section(
         isClient ? 'Sua lição de casa — conclua antes deste encontro' : 'Lição de casa — antes do encontro',
         homework.length ? (homework[0].status == null ? 'Atividades do app a concluir antes deste encontro.' : `${hwDone} de ${homework.length} concluída${homework.length === 1 ? '' : 's'}. Não bloqueia o encontro, mas é importante chegar com tudo feito.`) : '',
-        homework.length ? `<ul>${hwRows}</ul>` : `<p class="text-sm" style="color:var(--muted);">${isClient ? 'Nenhuma atividade obrigatória antes deste encontro. É só comparecer!' : 'Sem atividade do app antes deste encontro.'}</p>`,
+        (homework.length ? `<ul>${hwRows}</ul>` : '') + (bring.length ? list(bring) : '') || `<p class="text-sm" style="color:var(--muted);">${isClient ? 'Nenhuma atividade obrigatória antes deste encontro. É só comparecer!' : 'Sem atividade do app antes deste encontro.'}</p>`,
         'student', isClient ? 'Você faz' : 'Cliente faz',
       )}
       ${!isClient ? section(
@@ -280,11 +326,12 @@ export async function loadStudentTimeline(clientId, client, { programState = nul
   if (!usesPerseaJourney(client)) return null;
   try {
     const { loadProgramState } = await import('./program-model.js');
-    const [refs, plan, state, counts] = await Promise.all([
+    const [baseRefs, plan, state, counts] = await Promise.all([
       loadEncounterRefs(), loadPlan(clientId),
       programState ? Promise.resolve(programState) : loadProgramState(clientId, client),
       completedCount == null ? loadCompletedCounts([clientId]) : Promise.resolve(null),
     ]);
+    const refs = withPlan(baseRefs, plan);
     const seq = clientSequence(refs.defs, client, plan);
     const done = completedCount == null ? (counts.get(clientId) || 0) : completedCount;
     const pos = positionOf(seq, done, plan);
@@ -306,6 +353,8 @@ const STATE_LABEL = { done: 'Concluído', current: 'Seu próximo encontro', upco
 // extra material Nay shared; flags = short markers for the summary line.
 function timelineItemHtml(n, refs, extra = null, pos = null) {
   const released = teamDeliverablesFor(n.def.number, refs).released;
+  const focus = refs.focusByNumber?.get(n.def.number) || '';
+  const bring = encounterBring(n.def.number, refs);
   const pending = n.homework.filter((h) => !h.completed).length;
   const hwHtml = n.homework.length
     ? `<ul class="mt-2">${n.homework.map((h) => `
@@ -313,7 +362,8 @@ function timelineItemHtml(n, refs, extra = null, pos = null) {
           <a href="${esc(h.route || '#')}" class="text-sm min-w-0" style="color:${h.completed ? 'var(--muted)' : 'var(--cream)'};${h.completed ? 'text-decoration:line-through;' : 'text-decoration:underline;text-underline-offset:3px;'}">${h.completed ? '✓' : '○'} ${esc(h.title)}</a>
           ${h.statusLabel ? `<span class="badge ${h.badgeClass}" style="flex:none;">${esc(h.statusLabel)}</span>` : ''}
         </li>`).join('')}</ul>`
-    : '<p class="text-xs mt-1" style="color:var(--muted);">Nenhuma atividade antes deste encontro. É só comparecer!</p>';
+    : bring.length ? '' : '<p class="text-xs mt-1" style="color:var(--muted);">Nenhuma atividade antes deste encontro. É só comparecer!</p>';
+  const bringHtml = bring.length ? `<ul class="mt-2">${bring.map((t) => `<li class="text-sm py-1.5 border-b border-white/5 last:border-0">• ${esc(t)}</li>`).join('')}</ul>` : '';
   const summary = n.homework.length
     ? (pending ? `Lição de casa: ${n.homework.length - pending}/${n.homework.length}` : '✓ Lição de casa concluída')
     : 'Sem lição de casa';
@@ -333,9 +383,10 @@ function timelineItemHtml(n, refs, extra = null, pos = null) {
         ${n.def.premium_only ? '<span class="premium-badge" style="font-size:10px;">Premium</span>' : ''}
       </summary>
       <div class="enc-tl-body">
+        ${focus ? sec('team', 'O que vamos trabalhar', 'Com a Nay', `<p class="text-sm mt-1" style="white-space:pre-line;">${esc(focus)}</p>`) : ''}
         ${extra?.meeting ? sec('team', 'Seu encontro', 'Com a Nay', extra.meeting) : ''}
         ${extra?.more ? sec('release', 'Combinados do encontro', 'Da Nay para você', extra.more) : ''}
-        ${sec('student', n.homework.length ? `Atividades — ${n.homework.length - pending} de ${n.homework.length} concluída${n.homework.length === 1 ? '' : 's'}` : 'Atividades', 'Você faz', hwHtml)}
+        ${sec('student', n.homework.length ? `Atividades — ${n.homework.length - pending} de ${n.homework.length} concluída${n.homework.length === 1 ? '' : 's'}` : 'Atividades', 'Você faz', hwHtml + bringHtml)}
         ${releasedInner ? sec('release', 'Suas entregas deste encontro', 'Você recebe', releasedInner) : ''}
       </div>
     </details>`;

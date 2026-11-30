@@ -147,6 +147,13 @@ function buildEncounterExtras(track, items, recordingByAgendaId, driveArtifacts,
       if (mat?.row?.delivered_at && mat.url) flags.push('📎 entrega');
       if (num === 4) released += guideBlock([ENSAIO_SLUG]);
     }
+    // Nay rewrote what she receives here (encounter_custom): her list,
+    // plus any standard material links that were already released.
+    const customReleased = track.refs.releasedByNumber?.get(num);
+    if (customReleased) {
+      const links = released.match(/<a [^>]*>.*?<\/a>/g) || [];
+      released = `${customReleased.length ? `<ul class="mt-1">${customReleased.map((t) => `<li class="text-sm py-1">• ${escText(t)}</li>`).join('')}</ul>` : ''}${links.length ? `<div class="flex flex-wrap gap-2 mt-2">${links.join('')}</div>` : ''}`;
+    }
     const more = meetings.map((it) => sharedNotesBlock(it, { bare: true })).join('');
     if (more) flags.push('✦ combinados');
     extras.set(num, { meeting: meetingHtml, released, more, flags });

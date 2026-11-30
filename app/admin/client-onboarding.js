@@ -43,6 +43,7 @@ import { IMAGE_PHASE, skippedPhaseSet, applicableEncounters } from '../shared/jo
 import {
   loadEncounterRefs, loadPlan, savePlan, clientSequence, homeworkFor, teamDeliverablesFor,
   activityStatusFromProgramState, homeworkProgress, encounterDetailHtml, studentTrackHtml,
+  withPlan, encounterFocus, encounterBring, encounterCustom, isCustomEncounter, saveEncounterCustom,
 } from '../shared/encounter-journey.js';
 import { mountClientTasks } from '../shared/team-tasks.js';
 import { icon } from '../shared/icons.js';
@@ -96,6 +97,8 @@ document.body.innerHTML = renderShell({ role: profile.role, active: profile.role
 const content = document.getElementById('app-content');
 const isAssistant = profile.role === 'assistant';
 let activeTab = 'jornada';
+// Old 'pesquisa' tab links (bookmarks, notifications) land on Questionários.
+const tabAlias = (t) => (t === 'pesquisa' ? 'questionarios' : t);
 const ASSISTANT_HIDDEN_TABS = new Set(['pesquisa']);
 
 if (!clientId) {
@@ -820,7 +823,7 @@ let jornadaMaterials = null;
 // not a second mechanism. Slugs without a dedicated staff-editable tab
 // today (brand-extraction, activity-guide, initial-images, pitch, content,
 // business) just show their status, no link — an honest gap, not hidden.
-const ACTIVITY_TAB_LINK = { 'brand-extraction': 'questionarios', 'brand-direction': 'direcao-marca', 'business-survey': 'pesquisa', 'archetype-test': 'arquetipos' };
+const ACTIVITY_TAB_LINK = { 'brand-extraction': 'questionarios', 'brand-direction': 'direcao-marca', 'business-survey': 'questionarios', 'archetype-test': 'arquetipos' };
 
 function phaseActivityRow(a) {
   const tabKey = ACTIVITY_TAB_LINK[a.slug];
@@ -841,7 +844,7 @@ function phaseActivityRow(a) {
 // the full detail (homework status, the team's deliverables, what is
 // released). Nay can reorder and set the current encounter by hand.
 const JOURNEY_NODE_STATE = { completed: 'done', scheduled: 'current', pending: 'current', waiting_on_client: 'current', locked: 'upcoming' };
-const ACTIVITY_STAFF_TAB = { 'brand-extraction': 'questionarios', 'brand-direction': 'direcao-marca', 'business-survey': 'pesquisa', 'archetype-test': 'arquetipos', 'activity-guide': 'projeto-imagem', 'initial-images': 'projeto-imagem' };
+const ACTIVITY_STAFF_TAB = { 'brand-extraction': 'questionarios', 'brand-direction': 'direcao-marca', 'business-survey': 'questionarios', 'archetype-test': 'arquetipos', 'activity-guide': 'projeto-imagem', 'initial-images': 'projeto-imagem' };
 let encounterCtx = null; // { refs, plan, activityStatus, journey }
 
 function encounterTrackCard(journey, refs, activityStatus, plan) {
@@ -874,19 +877,22 @@ function osEncounterPlanHtml(client, refs, plan, journey) {
   const offer = (d) => {
     const hw = homeworkFor(d.number, refs, encounterCtx?.activityStatus);
     const del = teamDeliverablesFor(d.number, refs);
+    const focus = encounterFocus(d.number, refs);
     const line = (label, items) => items.length ? `<p class="os-plan-offer"><b>${label}:</b> ${items.map(escHtml).join(' · ')}</p>` : '';
     return `
-      ${d.purpose ? `<p class="os-plan-offer">${escHtml(d.purpose)}</p>` : ''}
+      ${focus ? `<p class="os-plan-offer" style="white-space:pre-line;">${escHtml(focus)}</p>` : ''}
       ${line('A cliente faz antes', hw.map((h) => h.title))}
+      ${line('A cliente prepara', encounterBring(d.number, refs))}
       ${line('A equipe prepara', del.prep)}
-      ${line('A cliente recebe', del.released)}`;
+      ${line('A cliente recebe', del.released)}
+      ${!isAssistant ? `<div class="mt-2"><button type="button" class="os-paper-btn" data-plan-edit="${d.number}">✎ ${isCustomEncounter(d.number, refs) ? 'Editar conteúdo dela' : 'Personalizar para ela'}</button></div>` : ''}`;
   };
   return `
     <section class="os-paper os-plan mb-6">
       <div class="flex items-start justify-between gap-3 flex-wrap">
         <div>
           <h2 class="os-paper-title">Plano de encontros de ${escHtml(client.full_name.split(' ')[0])}</h2>
-          <p class="os-paper-sub">Tudo o que cada encontro oferece, na ordem em que ela vai passar por eles. Use ↑ ↓ para mudar a ordem só para ela. Ela vê apenas “Encontro 1, 2, 3…”, nesta ordem.</p>
+          <p class="os-paper-sub">Tudo o que cada encontro oferece, na ordem em que ela vai passar por eles. Use ↑ ↓ para mudar a ordem só para ela, e “Personalizar para ela” para mudar o que é trabalhado, pedido e entregue em cada encontro. Sem personalização, vale o programa padrão. Ela vê apenas “Encontro 1, 2, 3…”, nesta ordem.</p>
         </div>
         <span class="os-plan-tag">${custom ? 'Ordem personalizada' : 'Ordem padrão'}</span>
       </div>
@@ -901,7 +907,7 @@ function osEncounterPlanHtml(client, refs, plan, journey) {
               <span class="os-plan-pos" data-order-pos>${i + 1}</span>
               <details class="os-plan-body">
                 <summary>
-                  <span class="os-plan-name"><b>E${d.number}</b> — ${escHtml(d.name)}${d.premium_only ? ' <span class="os-step-prem">Premium</span>' : ''}${d.led_by_role === 'assistant' ? ' <span class="os-plan-led">assistente</span>' : ''}</span>
+                  <span class="os-plan-name"><b>E${d.number}</b> — ${escHtml(d.name)}${d.premium_only ? ' <span class="os-step-prem">Premium</span>' : ''}${d.led_by_role === 'assistant' ? ' <span class="os-plan-led">assistente</span>' : ''}${isCustomEncounter(d.number, refs) ? ' <span class="os-plan-custom">personalizado</span>' : ''}</span>
                   <span class="os-plan-status">${stLabel}${j.status === 'scheduled' && j.scheduledAt ? ` · ${formatDateTime(j.scheduledAt)}` : ''}</span>
                 </summary>
                 <div class="os-plan-detail">${offer(d)}</div>
@@ -985,11 +991,12 @@ function wireEncounterTrack(root) {
         def,
         homework: homeworkFor(number, encounterCtx.refs, encounterCtx.activityStatus),
         deliverables: teamDeliverablesFor(number, encounterCtx.refs),
+        focus: encounterFocus(number, encounterCtx.refs), bring: encounterBring(number, encounterCtx.refs), custom: isCustomEncounter(number, encounterCtx.refs),
         audience: isAssistant ? 'assistant' : 'admin',
         positionLabel: { completed: 'Concluído', scheduled: `Agendado · ${def.scheduledAt ? formatDateTime(def.scheduledAt) : ''}`, pending: 'Próximo — a agendar', waiting_on_client: 'Próximo — aguardando resposta', locked: 'Mais adiante' }[def.status] || '',
       }) + `<div class="flex gap-3 flex-wrap mt-2">${(homeworkFor(number, encounterCtx.refs, encounterCtx.activityStatus)).map((h) => ACTIVITY_STAFF_TAB[h.slug] ? `<button type="button" class="btn-text" data-modal-tab="${ACTIVITY_STAFF_TAB[h.slug]}">Ver ${escHtml(h.title)} →</button>` : '').join('')}</div>`,
     });
-    el.querySelectorAll('[data-modal-tab]').forEach((b) => b.addEventListener('click', () => { close(); activeTab = b.dataset.modalTab; render(); }));
+    el.querySelectorAll('[data-modal-tab]').forEach((b) => b.addEventListener('click', () => { close(); activeTab = tabAlias(b.dataset.modalTab); render(); }));
   }));
 
   const form = root.querySelector('#encounter-plan');
@@ -2704,8 +2711,8 @@ function questionnairesTabHtml({ extraction, archetypeState, surveyState, valueA
       <p class="text-sm text-white/50 mb-1">Outros questionários</p>
       <div class="divide-y" style="border-color:var(--line);">
         ${otherRow('Teste de Arquétipos', archetypeStatus, 'arquetipos', 'arquetipos.html')}
-        ${otherRow('Questionário de Negócios', surveyStatus, isAssistant ? null : 'pesquisa', 'business-survey.html')}
-        ${!isAssistant ? otherRow('Análise de Valor', valueAssessment ? statusPill('Iniciada', !!valueAssessment.publishedDeliverable) : statusPill('Não iniciada', false), 'pesquisa', 'value-analysis.html') : ''}
+        ${otherRow('Questionário de Negócios', surveyStatus, null, 'business-survey.html')}
+        ${!isAssistant ? otherRow('Análise de Valor', valueAssessment ? statusPill('Iniciada', !!valueAssessment.publishedDeliverable) : statusPill('Não iniciada', false), null, 'value-analysis.html') : ''}
       </div>
     `, 'mb-6')}
   `;
@@ -2864,7 +2871,7 @@ function tabBarHtml() {
   const visible = TABS.filter(([key]) => !(key === 'projeto-imagem' && skippedPhaseSet(currentClient).has(IMAGE_PHASE)));
   const btn = ([key, label], pill) => `<button type="button" data-tab="${key}" class="${pill ? 'os-tab-pill' : 'os-tab'} ${activeTab === key ? 'active' : ''}">${icon(TAB_ICON[key] || 'note', 19)}<span>${TAB_LABEL[key] || label}</span></button>`;
   const primary = PRIMARY_TABS.map((k) => visible.find(([key]) => key === k)).filter(Boolean);
-  const secondary = ['questionarios', 'projeto-imagem', 'direcao-marca', 'arquetipos', 'pesquisa'].map((k) => visible.find(([key]) => key === k)).filter(Boolean);
+  const secondary = ['questionarios', 'projeto-imagem', 'direcao-marca', 'arquetipos'].map((k) => visible.find(([key]) => key === k)).filter(Boolean);
   return `
     <div class="os-tabs">
       <div class="os-tabs-main">${primary.map((t) => btn(t, false)).join('')}</div>
@@ -2937,6 +2944,7 @@ async function openEncounterDetailModal(def) {
   const refs = encounterCtx?.refs;
   const detail = refs ? encounterDetailHtml({
     def, homework: homeworkFor(def.number, refs, encounterCtx.activityStatus), deliverables: teamDeliverablesFor(def.number, refs),
+    focus: encounterFocus(def.number, refs), bring: encounterBring(def.number, refs), custom: isCustomEncounter(def.number, refs),
     audience: isAssistant ? 'assistant' : 'admin', positionLabel: ENC_STATUS_TXT[def.status] || '',
   }) : '';
   const meetingHtml = meetings.map((m) => {
@@ -2971,6 +2979,7 @@ async function openEncounterDetailModal(def) {
         <div class="flex gap-2 flex-wrap">
           ${canSchedule ? `<button type="button" class="btn-primary" data-enc-schedule style="padding:9px 18px;font-size:12.5px;">${meetings.length ? '+ Agendar outra data' : `+ Agendar o E${def.number}`}</button>` : ''}
           <button type="button" class="btn-ghost" data-enc-goto style="padding:9px 18px;font-size:12.5px;">Abrir em Encontros →</button>
+          ${!isAssistant ? '<button type="button" class="btn-ghost" data-enc-edit style="padding:9px 18px;font-size:12.5px;">✎ Personalizar este encontro</button>' : ''}
         </div>
       </div>
       ${detail}
@@ -2979,6 +2988,69 @@ async function openEncounterDetailModal(def) {
   el.innerHTML = body;
   el.querySelector('[data-enc-schedule]')?.addEventListener('click', () => { close(); openScheduleNextModal(def); });
   el.querySelector('[data-enc-goto]')?.addEventListener('click', () => { close(); activeTab = 'encontros'; render(); });
+  el.querySelector('[data-enc-edit]')?.addEventListener('click', () => { close(); openEncounterContentEditor(def.number); });
+}
+
+// Nay rewrites one encounter just for this student (Nov 2026): what will be
+// worked on, the app activities before it, anything else she must prepare,
+// and what Nay hands her there. Saved in client_encounter_plans.
+// encounter_custom; "Voltar ao padrão" removes it so the standard program
+// content applies again. The student sees her version in the app.
+function openEncounterContentEditor(number) {
+  const refs = encounterCtx?.refs;
+  if (!refs) return;
+  const def = refs.defByNumber.get(number);
+  const custom = encounterCustom(encounterCtx.plan, number);
+  const firstName = escHtml(currentClient.full_name.split(' ')[0]);
+  const currentHw = new Set(refs.homeworkByNumber.get(number) || []);
+  const herActs = encounterCtx.activityStatus?.size ? [...encounterCtx.activityStatus.keys()] : [...refs.activityBySlug.keys()];
+  const acts = [...new Set([...herActs, ...currentHw])].map((slug) => refs.activityBySlug.get(slug) || { slug, title: slug })
+    .sort((a, b) => Number(currentHw.has(b.slug)) - Number(currentHw.has(a.slug)) || String(a.title).localeCompare(String(b.title)));
+  const released = teamDeliverablesFor(number, refs).released;
+  const label = (t, note = '') => `<label class="block text-sm mb-1" style="font-weight:500;">${t}</label>${note ? `<p class="text-xs mb-2" style="color:var(--muted);">${note}</p>` : ''}`;
+  const { el, close } = openModal({
+    title: `E${number} — ${escHtml(def?.name || '')} · para ${firstName}`,
+    bodyHtml: `
+      <form id="enc-content-form" class="space-y-5">
+        <p class="text-xs" style="color:var(--muted);">${custom ? 'Este encontro já está personalizado para ela.' : 'Hoje este encontro segue o programa padrão.'} O que você salvar aqui vale só para ${firstName}; os outros alunos continuam no padrão. Ela vê esse conteúdo no app (sem o nome do encontro).</p>
+        <div>${label('O que vamos trabalhar neste encontro')}
+          <textarea name="focus" class="field text-sm" rows="4">${escHtml(encounterFocus(number, refs))}</textarea></div>
+        <div>${label('Atividades do app — ela conclui antes', 'Marque as atividades que ela precisa fazer antes deste encontro.')}
+          <div class="space-y-1">${acts.map((a) => `
+            <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="hw" value="${escHtml(a.slug)}" ${currentHw.has(a.slug) ? 'checked' : ''}/> ${escHtml(a.title)}</label>`).join('') || '<p class="text-xs" style="color:var(--muted);">Nenhuma atividade do app neste programa.</p>'}</div></div>
+        <div>${label('O que ela precisa preparar ou trazer', 'Um item por linha. Ex.: “Trazer 3 referências de marcas que admira”.')}
+          <textarea name="bring" class="field text-sm" rows="3">${escHtml(encounterBring(number, refs).join('\n'))}</textarea></div>
+        <div>${label('O que você entrega para ela neste encontro', 'Um item por linha. Links reais continuam sendo liberados em Encontros/Entregáveis.')}
+          <textarea name="released" class="field text-sm" rows="3">${escHtml(released.join('\n'))}</textarea></div>
+        <div class="flex justify-between gap-2 flex-wrap">
+          ${custom ? '<button type="button" class="btn-ghost" data-enc-reset style="padding:9px 18px;font-size:12.5px;">Voltar ao padrão do programa</button>' : '<span></span>'}
+          <div class="flex gap-2">
+            <button type="button" class="btn-ghost" data-enc-cancel style="padding:9px 18px;font-size:12.5px;">Cancelar</button>
+            <button type="submit" class="btn-primary" style="padding:9px 18px;font-size:12.5px;">Salvar para ${firstName}</button>
+          </div>
+        </div>
+      </form>`,
+  });
+  const form = el.querySelector('#enc-content-form');
+  const lines = (v) => String(v || '').split('\n').map((t) => t.trim()).filter(Boolean);
+  const save = async (content, msg) => {
+    form.querySelectorAll('button').forEach((b) => { b.disabled = true; });
+    const { error } = await saveEncounterCustom(clientId, encounterCtx.plan, number, content, profile.id);
+    if (error) { form.querySelectorAll('button').forEach((b) => { b.disabled = false; }); toast(`Não foi possível salvar: ${error.message}`, { tone: 'error' }); return; }
+    close(); toast(msg); render();
+  };
+  el.querySelector('[data-enc-cancel]').addEventListener('click', close);
+  el.querySelector('[data-enc-reset]')?.addEventListener('click', () => save(null, 'Encontro de volta ao padrão do programa.'));
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const fd = new FormData(form);
+    save({
+      focus: String(fd.get('focus') || '').trim(),
+      homework: fd.getAll('hw').map(String),
+      bring: lines(fd.get('bring')),
+      released: lines(fd.get('released')),
+    }, `E${number} personalizado para ${currentClient.full_name.split(' ')[0]} — já aparece assim no app dela.`);
+  });
 }
 
 // Nay moves a student between programs (Essencial ↔ Premium ↔ Ascensão).
@@ -3152,7 +3224,9 @@ async function render() {
   const [headerMaterials, nextMeeting] = await Promise.all([loadEncounterMaterials(supabase, clientId), loadNextMeeting(clientId)]);
   const programSummaryHtml = await programSummaryCard(client, state);
   // Linha dos encontros: her order + homework status (see encounterTrackCard).
-  const [encRefs, encPlan] = await Promise.all([loadEncounterRefs(), loadPlan(clientId)]);
+  const [baseEncRefs, encPlan] = await Promise.all([loadEncounterRefs(), loadPlan(clientId)]);
+  // Her version of each encounter (Nay's per-student edits) over the standard.
+  const encRefs = withPlan(baseEncRefs, encPlan);
   currentClient._encounter_order = encPlan?.encounter_order || null;
   encounterCtx = { refs: encRefs, plan: encPlan, activityStatus: activityStatusFromProgramState(state), journey };
   const encontros = activeTab === 'encontros' ? await loadEncontros() : null;
@@ -3178,7 +3252,10 @@ async function render() {
       ${journey?.length ? '' : programSummaryHtml}
     `,
     encontros: encontros ? `${osEncounterPlanHtml(client, encRefs, encPlan, journey)}${encontrosTabHtml(encontros, imageProject)}${journeyControlCard(client, state)}` : '',
-    questionarios: questionnairesTabHtml({ extraction, archetypeState, surveyState, valueAssessment }),
+    // Pesquisa de Precificação lives here now (Nov 2026 feedback) — the
+    // business survey + Análise de Valor answers, admin only, below the
+    // other questionnaires instead of in a pill of its own.
+    questionarios: `${questionnairesTabHtml({ extraction, archetypeState, surveyState, valueAssessment })}${!isAssistant ? `<p class="os-section-label">Pesquisa de Precificação</p>${businessSurveyCard(surveyState)}${valueAnalysisCard(valueAssessment)}` : ''}`,
     mensagens: messagesData ? messagesTabHtml({ client, partyInfo, finState }, messagesData) : '',
     financeiro: `
       ${!partyInfo?.submitted ? registrationLinkCard({ tokenActive, latestToken }) : ''}
@@ -3269,7 +3346,7 @@ async function render() {
     render();
   });
   content.querySelectorAll('[data-tab]').forEach((btn) => {
-    btn.addEventListener('click', () => { activeTab = btn.dataset.tab; render(); });
+    btn.addEventListener('click', () => { activeTab = tabAlias(btn.dataset.tab); render(); });
   });
   // Header: ⋮ menu, edit panels, "Agendar encontro".
   const kebabMenu = content.querySelector('[data-os-kebab-menu]');
@@ -3318,6 +3395,7 @@ async function render() {
     wireEncontrosTab(encontros); wireMaterialSlots(encontros.materials);
     wireEncounterTrack(content);
     content.querySelectorAll('[data-plan-schedule]').forEach((b) => b.addEventListener('click', () => { const d = (journey || []).find((x) => x.number === Number(b.dataset.planSchedule)) || encRefs.defByNumber.get(Number(b.dataset.planSchedule)); if (d) openScheduleNextModal(d); }));
+    content.querySelectorAll('[data-plan-edit]').forEach((b) => b.addEventListener('click', (e) => { e.preventDefault(); openEncounterContentEditor(Number(b.dataset.planEdit)); }));
     content.querySelectorAll('[data-plan-open]').forEach((b) => b.addEventListener('click', () => { const d = (journey || []).find((x) => x.number === Number(b.dataset.planOpen)) || encRefs.defByNumber.get(Number(b.dataset.planOpen)); if (d) openEncounterDetailModal(d); }));
   }
   if (jornadaMaterials) wireMaterialSlots(jornadaMaterials);

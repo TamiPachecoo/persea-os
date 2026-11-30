@@ -12,7 +12,7 @@ import { supabase } from '../shared/supabase-client.js';
 import {
   loadEncounterRefs, resetEncounterRefs, savePlan, loadPlans, loadCompletedCounts, loadUpcomingMeetings,
   clientSequence, positionOf, usesPerseaJourney, homeworkFor, teamDeliverablesFor,
-  activityStatusFromProgramState, homeworkProgress, encounterDetailHtml,
+  activityStatusFromProgramState, homeworkProgress, encounterDetailHtml, withPlan,
 } from '../shared/encounter-journey.js';
 
 const esc = (v) => String(v ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -122,7 +122,7 @@ async function openEncounterModal(number, refs, here) {
     let hw = [];
     try {
       const state = await loadProgramState(s.client.id, s.client);
-      hw = homeworkFor(number, refs, activityStatusFromProgramState(state));
+      hw = homeworkFor(number, withPlan(refs, s.plan), activityStatusFromProgramState(state)); // her version if Nay personalized it
     } catch { /* still list her */ }
     const p = homeworkProgress(hw);
     const missing = hw.filter((h) => !h.completed).map((h) => h.title);

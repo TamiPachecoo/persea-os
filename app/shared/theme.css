@@ -1502,3 +1502,5 @@ body.os-staff .mobile-nav-scrim{ background:rgba(10,7,5,.72); }
   .os-hero-actions .os-kebab{ margin-left:auto; }
   .os-kebab .os-menu{ right:0; left:auto; max-width:calc(100vw - 32px); }
 }
+.os-section-label{ font-size:11px; letter-spacing:.22em; text-transform:uppercase; color:var(--os-gold, #d2a979); margin:28px 0 12px; }
+.os-plan-custom{ font-size:11px; padding:2px 8px; border-radius:999px; background:rgba(214,168,102,.28); color:#7a5426; font-weight:500; margin-left:4px; }
