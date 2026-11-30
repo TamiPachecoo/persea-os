@@ -2076,10 +2076,11 @@ async function openScheduleNextModal(next) {
         <div class="flex justify-end pt-2"><button type="submit" class="btn-primary" style="padding:9px 18px;font-size:12.5px;">Agendar</button></div>
       </form>`,
   });
-  const { data: cal } = await supabase.functions.invoke('google-calendar-status').catch(() => ({ data: null }));
-  const connected = !!cal?.connected && !cal?.error;
+  const { data: cal } = isAssistant ? { data: null } : await supabase.functions.invoke('google-calendar-status').catch(() => ({ data: null }));
+  const connected = !isAssistant && !!cal?.connected && !cal?.error;
   const gbox = el.querySelector('#schedule-next-google');
-  if (gbox) gbox.innerHTML = connected
+  if (gbox && isAssistant) gbox.innerHTML = '<p class="text-xs text-white/40">Entra na agenda da Nay no PERSEA. Se precisar de link do Meet, cole abaixo.</p>';
+  else if (gbox) gbox.innerHTML = connected
     ? '<label class="flex items-center gap-2 text-sm"><input type="checkbox" name="syncGoogle" checked /> Também criar no Google Calendar (com link do Meet)</label>'
     : '<p class="text-xs text-white/30">Google Calendar não conectado — cole o link da reunião abaixo, se tiver.</p>';
   el.querySelector('#schedule-next-form').addEventListener('submit', async (e) => {
@@ -2783,17 +2784,125 @@ function osClientHeader(c, status, contract, journey) {
           <button type="button" class="os-icon-btn" data-os-kebab title="Mais opções">${icon('dots', 20)}</button>
           <div class="os-menu" data-os-kebab-menu>
             <a href="/client/program.html?ver_como=${c.id}" target="_blank" rel="noopener" class="os-menu-item">${icon('eye', 16)} Ver o app como ${escHtml(c.full_name.split(' ')[0])}</a>
-            <button type="button" class="os-menu-item" data-os-edit="profile">${icon('edit', 16)} Foto e redes sociais</button>
+            <button type="button" class="os-menu-item" data-os-edit="profile">${icon('edit', 16)} Contato, foto e redes</button>
             ${!isAssistant ? `<button type="button" class="os-menu-item" data-os-edit="notes">${icon('note', 16)} Notas internas</button>` : ''}
+            ${profile.role === 'admin' ? `<button type="button" class="os-menu-item" data-os-program>${icon('layers', 16)} Mudar programa</button>` : ''}
             ${profile.role === 'admin' ? `<button type="button" class="os-menu-item" data-os-edit="danger" style="color:#e39a8a;">${icon('trash', 16)} Excluir cliente</button>` : ''}
           </div>
         </div>
       </div>
     </section>
-    <div class="os-edit-panel" data-os-panel="profile" hidden>${profileEditCard(c)}</div>`;
+    <div class="os-edit-panel" data-os-panel="profile" hidden>${profileEditCard(c, osPartyInfo)}</div>`;
 }
-function profileEditCard(c) {
+// Everything about one encounter of this student, from her journey: the
+// meeting(s) (date, link, recordings, combinados), her homework, what the
+// team prepares and what she receives — and "Agendar" when it isn't booked.
+const ENC_STATUS_TXT = { completed: 'Concluído', scheduled: 'Agendado', pending: 'Pronto para agendar', waiting_on_client: 'Aguardando a cliente', locked: 'Mais adiante', skipped: 'Não se aplica' };
+async function openEncounterDetailModal(def) {
+  const { el, close } = openModal({ title: `E${def.number} — ${escHtml(def.name)}`, bodyHtml: '<p class="text-sm text-white/40">Carregando…</p>' });
+  const { data: rows } = await supabase.from('agenda_items').select('*').eq('related_student_id', clientId).eq('type', 'individual_meeting').order('item_date');
+  const meetings = (rows || []).filter((m) => encounterNumber(m.title) === def.number && m.status !== 'cancelled');
+  const ids = meetings.map((m) => m.id);
+  const [{ data: arts }, { data: recs }] = await Promise.all([
+    ids.length ? supabase.from('google_meet_drive_artifacts').select('*').in('agenda_item_id', ids) : Promise.resolve({ data: [] }),
+    ids.length ? supabase.from('meeting_recordings').select('*').in('agenda_item_id', ids) : Promise.resolve({ data: [] }),
+  ]);
+  const refs = encounterCtx?.refs;
+  const detail = refs ? encounterDetailHtml({
+    def, homework: homeworkFor(def.number, refs, encounterCtx.activityStatus), deliverables: teamDeliverablesFor(def.number, refs),
+    audience: isAssistant ? 'assistant' : 'admin', positionLabel: ENC_STATUS_TXT[def.status] || '',
+  }) : '';
+  const meetingHtml = meetings.map((m) => {
+    const files = [
+      ...(recs || []).filter((r) => r.agenda_item_id === m.id).flatMap((r) => [
+        isValidHttpUrl(r.recording_url) ? { label: 'Gravação', url: r.recording_url } : null,
+        isValidHttpUrl(r.transcript_url) ? { label: 'Transcrição', url: r.transcript_url } : null]).filter(Boolean),
+      ...(arts || []).filter((a) => a.agenda_item_id === m.id && isValidHttpUrl(a.web_view_link)).map((a) => ({ label: a.artifact_type === 'recording' ? 'Gravação' : a.artifact_type === 'transcript' ? 'Transcrição' : 'Arquivo', url: a.web_view_link })),
+    ];
+    const links = (Array.isArray(m.shared_links) ? m.shared_links : []).filter((l) => isValidHttpUrl(l.url));
+    return `
+      <div class="rounded mb-3" style="padding:14px 16px;border:1px solid var(--line);background:rgba(255,255,255,.03);">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <p class="text-sm">${formatDateTime(m.item_date)}</p>
+          <span class="badge ${m.status === 'completed' ? 'badge-completed' : 'badge-progress'}">${m.status === 'completed' ? 'Realizado' : 'Agendado'}${m.confirmation_status === 'confirmed' ? ' · confirmado' : ''}</span>
+        </div>
+        <div class="flex gap-2 flex-wrap mt-2">
+          ${m.status === 'upcoming' && isValidHttpUrl(m.online_link) ? `<a ${externalLinkAttrs(m.online_link)} class="btn-ghost" style="padding:6px 12px;font-size:12px;">Entrar na reunião ↗</a>` : ''}
+          ${files.map((f) => `<a ${externalLinkAttrs(f.url)} class="btn-ghost" style="padding:6px 12px;font-size:12px;">${f.label} ↗</a>`).join('')}
+        </div>
+        ${m.shared_notes || links.length ? `<p class="text-xs uppercase mt-3 mb-1" style="color:var(--gold);letter-spacing:.12em;">Combinados</p>
+          ${m.shared_notes ? `<p class="text-sm text-white/70" style="white-space:pre-line;">${escHtml(m.shared_notes)}</p>` : ''}
+          ${links.map((l) => `<a ${externalLinkAttrs(l.url)} class="btn-text block mt-1">${escHtml(l.label || l.url)} ↗</a>`).join('')}` : ''}
+      </div>`;
+  }).join('');
+  const canSchedule = !meetings.some((m) => m.status === 'upcoming') && def.status !== 'skipped';
+  const body = `
+    <div class="space-y-4">
+      <div>
+        <p class="text-xs uppercase mb-2" style="color:var(--muted);letter-spacing:.12em;">${meetings.length ? 'Encontro' : 'Ainda não agendado'}</p>
+        ${meetingHtml || '<p class="text-sm text-white/50 mb-2">Este encontro ainda não tem data.</p>'}
+        <div class="flex gap-2 flex-wrap">
+          ${canSchedule ? `<button type="button" class="btn-primary" data-enc-schedule style="padding:9px 18px;font-size:12.5px;">${meetings.length ? '+ Agendar outra data' : `+ Agendar o E${def.number}`}</button>` : ''}
+          <button type="button" class="btn-ghost" data-enc-goto style="padding:9px 18px;font-size:12.5px;">Abrir em Encontros →</button>
+        </div>
+      </div>
+      ${detail}
+    </div>`;
+  if (!el.isConnected) return;
+  el.querySelector('.modal-body').innerHTML = body;
+  el.querySelector('[data-enc-schedule]')?.addEventListener('click', () => { close(); openScheduleNextModal(def); });
+  el.querySelector('[data-enc-goto]')?.addEventListener('click', () => { close(); activeTab = 'encontros'; render(); });
+}
+
+// Nay moves a student between programs (Essencial ↔ Premium ↔ Ascensão).
+// What she can open in the app follows program_activity_access for the new
+// program; her answers, meetings and materials stay as they are.
+let osPartyInfo = null;
+const PROGRAM_OPTIONS = [
+  { key: 'persea-essential', tier: 'essential', label: 'Persea Essencial', note: 'Encontros E1–E4.' },
+  { key: 'persea-premium', tier: 'premium', label: 'Persea Premium', note: 'Inclui os encontros Premium (E5 em diante).' },
+  { key: 'ascensao-marca', tier: 'essential', label: 'Ascensão da Marca', note: 'Programa à parte, sem a linha de encontros Persea.' },
+];
+function openProgramChangeModal(c) {
+  const { el, close } = openModal({
+    title: `Programa de ${escHtml(c.full_name.split(' ')[0])}`,
+    bodyHtml: `
+      <form id="program-form" class="space-y-3">
+        ${PROGRAM_OPTIONS.map((o) => `
+          <label class="flex items-start gap-3 rounded" style="padding:12px 14px;border:1px solid var(--line);cursor:pointer;">
+            <input type="radio" name="program" value="${o.key}" ${c.program_slug === o.key ? 'checked' : ''} style="margin-top:4px;" />
+            <span><span class="block text-sm">${o.label}${c.program_slug === o.key ? ' <span class="text-xs" style="color:var(--gold);">· atual</span>' : ''}</span><span class="block text-xs text-white/40">${o.note}</span></span>
+          </label>`).join('')}
+        <p class="text-xs text-white/40">As respostas, encontros, materiais e o contrato dela continuam como estão. O que ela vê no app passa a seguir o novo programa. O contrato não muda sozinho.</p>
+        <div class="flex justify-end gap-2 pt-1">
+          <button type="button" class="btn-ghost" data-cancel>Cancelar</button>
+          <button type="submit" class="btn-primary" style="padding:9px 18px;font-size:12.5px;">Salvar</button>
+        </div>
+      </form>`,
+  });
+  el.querySelector('[data-cancel]').addEventListener('click', close);
+  el.querySelector('#program-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const opt = PROGRAM_OPTIONS.find((o) => o.key === new FormData(e.target).get('program'));
+    if (!opt || opt.key === c.program_slug) { close(); return; }
+    const btn = e.target.querySelector('[type=submit]'); btn.disabled = true;
+    const { error } = await supabase.from('clients').update({ program_slug: opt.key, tier: opt.tier }).eq('id', clientId);
+    if (error) { btn.disabled = false; toast(`Não foi possível mudar o programa: ${error.message}`, { tone: 'error' }); return; }
+    close();
+    toast(`${c.full_name.split(' ')[0]} agora está no ${opt.label}.`);
+    render();
+  });
+}
+
+function profileEditCard(c, partyInfo) {
   return card(`
+    <p class="text-sm text-white/50 mb-3">Contato</p>
+    <form id="contact-form" class="flex items-center gap-2 flex-wrap">
+      <input name="email" type="email" class="field text-sm" style="max-width:300px;" placeholder="E-mail" value="${escHtml(c.email || partyInfo?.email || '')}" />
+      <input name="whatsapp" class="field text-sm" style="max-width:220px;" placeholder="WhatsApp com DDD" value="${escHtml(partyInfo?.whatsapp || '')}" />
+      <button type="submit" class="btn-ghost">Salvar contato</button>
+    </form>
+    <p class="text-xs text-white/30 mt-1 mb-5">Vale para mensagens, convites e cadastro.${c.access_status === 'created' ? ' O e-mail de login no app continua o antigo; se ela precisar entrar com o novo, me avise.' : ''}</p>
     <p class="text-sm text-white/50 mb-3">Foto e redes sociais</p>
     <form id="photo-form" class="flex items-center gap-2 flex-wrap">
       <input name="photo_url" class="field text-sm" style="max-width:380px;" placeholder="Link da foto de perfil" value="${c.photo_url || ''}" />
@@ -2842,7 +2951,7 @@ function osJourneyOverview({ journey, nextMeeting, refs, activityStatus }) {
     const st = e.status === 'completed' ? 'done' : e.number === currentNo ? 'current' : 'next';
     const badge = st === 'current' ? `<span class="os-step-badge">${e.status === 'scheduled' ? 'Agendado' : e.status === 'waiting_on_client' ? 'Aguardando cliente' : 'Em andamento'}</span>` : st === 'done' ? '<span class="os-step-badge os-step-badge-done">Concluído</span>' : '';
     return `
-      <li class="os-step os-step-${st}">
+      <li class="os-step os-step-${st} os-step-click" data-os-enc="${e.number}" tabindex="0" role="button" title="Ver tudo sobre o E${e.number}">
         <span class="os-step-dot">${st === 'done' ? icon('check', 14) : ''}</span>
         <div class="os-step-body">
           <p class="os-step-title">E${e.number} — ${escHtml(e.name)}${e.premium_only ? ' <span class="os-step-prem">Premium</span>' : ''}</p>
@@ -2862,7 +2971,7 @@ function osJourneyOverview({ journey, nextMeeting, refs, activityStatus }) {
     <div class="os-overview">
       <section class="os-paper">
         <h2 class="os-paper-title">Jornada do Cliente</h2>
-        <p class="os-paper-sub">Acompanhe o avanço pelos encontros do método PERSEA.</p>
+        <p class="os-paper-sub">Toque em um encontro para ver tudo sobre ele e agendar.</p>
         ${steps.length ? `<ol class="os-steps">${list}</ol>` : '<p class="os-paper-sub mt-4">Este programa não usa a linha de encontros.</p>'}
       </section>
       <div class="os-overview-side">
@@ -2898,6 +3007,7 @@ let currentClient = null; // for helpers outside render (scheduling the next enc
 async function render() {
   const { client, partyInfo, contract, latestToken, tokenActive } = await loadAll();
   currentClient = client;
+  osPartyInfo = partyInfo;
   if (!client) { content.innerHTML = card('<p class="text-sm" style="color:var(--terracotta);">Cliente não encontrada.</p>'); return; }
 
   const [surveyState, brandState, valueAssessment, archetypeState, state, finState, internalProfile, journey, imageProject] = await Promise.all([
@@ -3049,6 +3159,29 @@ async function render() {
     if (target.hasAttribute('hidden')) target.removeAttribute('hidden');
     target.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }));
+  content.querySelectorAll('[data-os-enc]').forEach((li) => {
+    const open = () => { const def = (journey || []).find((x) => x.number === Number(li.dataset.osEnc)); if (def) openEncounterDetailModal(def); };
+    li.addEventListener('click', open);
+    li.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); open(); } });
+  });
+  content.querySelector('#contact-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const email = String(fd.get('email') || '').trim().toLowerCase();
+    const whatsapp = String(fd.get('whatsapp') || '').trim();
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { toast('Confira o e-mail.', { tone: 'error' }); return; }
+    if (whatsapp && whatsapp.replace(/\D/g, '').length < 10) { toast('Coloque o WhatsApp com DDD.', { tone: 'error' }); return; }
+    const btn = e.target.querySelector('[type=submit]'); btn.disabled = true;
+    const { error: cErr } = await supabase.from('clients').update({ email: email || null }).eq('id', clientId);
+    const { error: pErr } = partyInfo
+      ? await supabase.from('party_info').update({ email: email || null, whatsapp: whatsapp || null }).eq('client_id', clientId)
+      : await supabase.from('party_info').insert({ client_id: clientId, submitted: false, full_name: client.full_name, email: email || null, whatsapp: whatsapp || null });
+    btn.disabled = false;
+    if (cErr || pErr) { toast(`Não foi possível salvar: ${(cErr || pErr).message}`, { tone: 'error' }); return; }
+    toast('Contato atualizado.');
+    render();
+  });
+  content.querySelector('[data-os-program]')?.addEventListener('click', () => { kebabMenu.classList.remove('open'); openProgramChangeModal(client); });
   content.querySelector('[data-os-schedule]')?.addEventListener('click', (e) => {
     const def = (journey || []).find((x) => x.number === Number(e.currentTarget.dataset.osSchedule));
     if (def) openScheduleNextModal(def);

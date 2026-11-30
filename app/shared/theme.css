@@ -1256,3 +1256,6 @@ body.os-client .font-serif{ font-style:italic; }
   .os-ctrack-row{ justify-content:flex-start; } .os-ctrack-row::before{ left:60px; right:auto; width:calc(110px * 6); }
   .os-gen-list li{ grid-template-columns:36px minmax(0,1fr); } .os-gen-kind{ display:none; } .os-gen-act{ grid-column:2; justify-self:start; }
 }
+.os-step-click{ cursor:pointer; transition:background .15s; }
+.os-step-click:hover, .os-step-click:focus-visible{ background:rgba(214,168,102,.14); outline:none; }
+.os-step-current.os-step-click:hover{ background:rgba(214,168,102,.3); }
