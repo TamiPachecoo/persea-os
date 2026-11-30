@@ -1481,3 +1481,13 @@ html, body{ overflow-x:hidden; }
   .os-cnode-name{ font-size:12px; }
   .os-cnode-date{ font-size:10.5px; }
 }
+/* Installed app on iPhone (black-translucent status bar): keep the top bar
+   below the clock / notch instead of under it. */
+.os-top{ padding-top:env(safe-area-inset-top); height:calc(72px + env(safe-area-inset-top)); }
+.os-side{ top:calc(72px + env(safe-area-inset-top)); height:calc(100vh - 72px - env(safe-area-inset-top)); }
+.os-shell{ grid-template-rows:calc(72px + env(safe-area-inset-top)) minmax(0,1fr); }
+@media (max-width:1023px){
+  .os-ctop{ padding-top:env(safe-area-inset-top); height:calc(64px + env(safe-area-inset-top)); }
+  .os-cbrand-mobile{ height:64px; }
+}
+.os-cside{ padding-top:env(safe-area-inset-top); }

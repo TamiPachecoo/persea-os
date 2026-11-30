@@ -515,7 +515,7 @@ export async function mountTasksPage(content, profile) {
           <p class="text-sm text-white/40 mt-2 max-w-xl">${isAdmin ? 'Delegue para a assistente com prazo. A pessoa recebe aqui e no celular, e pode te mandar perguntas de volta.' : 'O que a Nay pediu, com prazo — e a conversa da equipe. Em "+ Nova tarefa" você escolhe para quem: a Nay ou a outra assistente. Fica tudo registrado.'}</p>
         </div>
         <div class="flex gap-2 flex-wrap">
-          ${isAdmin ? '' : '<button type="button" id="new-question" class="btn-ghost" style="padding:9px 18px;font-size:12.5px;">? Perguntar à Nay</button>'}
+          ${isAdmin ? '' : '<button type="button" id="new-question" class="btn-ghost" style="padding:9px 18px;font-size:12.5px;">? Pergunta</button>'}
           <button type="button" id="new-self-task" class="btn-ghost" style="padding:9px 18px;font-size:12.5px;">+ Minha tarefa</button>
           <button type="button" id="new-task" class="btn-primary" style="padding:9px 18px;font-size:12.5px;">${isAdmin ? '+ Delegar tarefa' : '+ Nova tarefa'}</button>
         </div>
