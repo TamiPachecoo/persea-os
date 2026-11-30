@@ -1380,3 +1380,62 @@ body.os-staff .os-fold .badge-progress{ background:rgba(214,168,102,.22); color:
 body.os-staff .os-fold .badge-locked{ background:rgba(70,45,20,.06); color:var(--os-paper-muted); border-color:rgba(70,45,20,.15); }
 .os-fold .enc-order-btn{ background:#fff; color:var(--os-paper-ink); border:1px solid var(--os-paper-line); }
 .os-fold input[type=checkbox], .os-fold input[type=radio]{ accent-color:#b07b3c; }
+
+/* ======================================================================
+   Pop-ups and the Mensagens tab — same cream panel as the dropdowns.
+   The colour variables the old markup uses inline (--cream, --muted,
+   --gold, --line, --terracotta) are redefined for the panel, and the
+   Tailwind white-on-dark utilities are mapped to the paper palette.
+   ====================================================================== */
+body.os-staff :is(.os-cream-tab .card, .modal-panel){
+  --cream:#2b1e15; --muted:#7d6a5a; --gold:#8a5b22; --line:rgba(70,45,20,.13); --terracotta:#a35a2a; --card:#fff;
+  --os-text:#2b1e15; --os-muted:#7d6a5a; --os-line:rgba(70,45,20,.13);
+  background:var(--os-paper); color:var(--os-paper-ink); border:0; border-radius:20px; box-shadow:0 22px 46px -30px rgba(0,0,0,.85);
+}
+body.os-staff .os-cream-tab .card:hover{ box-shadow:0 0 0 1px rgba(196,140,70,.45), 0 22px 46px -30px rgba(0,0,0,.85); }
+/* text */
+:is(.os-cream-tab .card, .modal-panel) .text-white, :is(.os-cream-tab .card, .modal-panel) .text-white\/80, :is(.os-cream-tab .card, .modal-panel) .text-white\/70, :is(.os-cream-tab .card, .modal-panel) .font-serif, :is(.os-cream-tab .card, .modal-panel) .font-medium{ color:var(--os-paper-ink) !important; }
+:is(.os-cream-tab .card, .modal-panel) .text-white\/60, :is(.os-cream-tab .card, .modal-panel) .text-white\/50, :is(.os-cream-tab .card, .modal-panel) .text-white\/40{ color:var(--os-paper-muted) !important; }
+:is(.os-cream-tab .card, .modal-panel) .text-white\/30, :is(.os-cream-tab .card, .modal-panel) .text-white\/20{ color:#9c8a7a !important; }
+:is(.os-cream-tab .card, .modal-panel) label{ color:var(--os-paper-muted); }
+:is(.os-cream-tab .card, .modal-panel) a:not([class]){ color:#7a4f1d; }
+/* surfaces & lines */
+:is(.os-cream-tab .card, .modal-panel) .border-white\/5, :is(.os-cream-tab .card, .modal-panel) .border-white\/10, :is(.os-cream-tab .card, .modal-panel) .divide-y > * + *{ border-color:var(--os-paper-line) !important; }
+:is(.os-cream-tab .card, .modal-panel) .bg-white\/5, :is(.os-cream-tab .card, .modal-panel) .hover\:bg-white\/5:hover{ background:rgba(70,45,20,.05) !important; }
+:is(.os-cream-tab .card, .modal-panel) .card{ background:rgba(255,255,255,.55); border-color:var(--os-paper-line); box-shadow:none; }
+:is(.os-cream-tab .card, .modal-panel) .rounded[style*="rgba(255,255,255,.03)"], :is(.os-cream-tab .card, .modal-panel) [style*="background:rgba(255,255,255,.03)"]{ background:rgba(255,255,255,.55) !important; }
+:is(.os-cream-tab .card, .modal-panel) [style*="background:rgba(201,169,110,.06)"]{ background:rgba(214,168,102,.12) !important; }
+/* form controls */
+body.os-staff :is(.os-cream-tab .card, .modal-panel) .field{ background:#fff; color:var(--os-paper-ink); border-color:rgba(70,45,20,.18); }
+body.os-staff :is(.os-cream-tab .card, .modal-panel) .field::placeholder{ color:#a8988a; }
+body.os-staff :is(.os-cream-tab .card, .modal-panel) .field:focus{ border-color:#c48c46; box-shadow:0 0 0 3px rgba(196,140,70,.18); }
+/* buttons */
+body.os-staff :is(.os-cream-tab .card, .modal-panel) .btn-ghost{ color:var(--os-paper-ink); border-color:rgba(70,45,20,.2); background:rgba(255,255,255,.7); }
+body.os-staff :is(.os-cream-tab .card, .modal-panel) .btn-ghost:hover{ background:#fff; border-color:#c48c46; }
+:is(.os-cream-tab .card, .modal-panel) .btn-text{ color:#8a6a4d; }
+:is(.os-cream-tab .card, .modal-panel) .btn-text:hover{ color:var(--os-paper-ink); }
+/* tags */
+body.os-staff :is(.os-cream-tab .card, .modal-panel) .badge-completed{ background:rgba(143,174,139,.22); color:#3f6b39; border-color:rgba(76,116,70,.4); }
+body.os-staff :is(.os-cream-tab .card, .modal-panel) .badge-progress{ background:rgba(214,168,102,.22); color:#8a5b22; border-color:rgba(184,134,58,.45); }
+body.os-staff :is(.os-cream-tab .card, .modal-panel) .badge-locked{ background:rgba(70,45,20,.06); color:var(--os-paper-muted); border-color:rgba(70,45,20,.15); }
+:is(.os-cream-tab .card, .modal-panel) .enc-order-btn{ background:#fff; color:var(--os-paper-ink); border:1px solid var(--os-paper-line); }
+:is(.os-cream-tab .card, .modal-panel) input[type=checkbox], :is(.os-cream-tab .card, .modal-panel) input[type=radio]{ accent-color:#b07b3c; }
+
+body.os-staff .modal-panel{ border-radius:20px; }
+body.os-staff .modal-head{ border-bottom:1px solid var(--os-paper-line); }
+body.os-staff .modal-title{ color:var(--os-paper-ink); font-style:normal; font-weight:600; }
+body.os-staff .modal-close{ color:var(--os-paper-muted); }
+body.os-staff .modal-close:hover{ color:var(--os-paper-ink); }
+body.os-staff .modal-panel .enc-sec{ border-color:var(--os-paper-line); }
+body.os-staff .modal-panel .enc-sec-student{ background:rgba(127,163,196,.12); border-left-color:#5f86ab; }
+body.os-staff .modal-panel .enc-sec-student .enc-sec-title{ color:#3f6a92; }
+body.os-staff .modal-panel .enc-sec-team{ background:rgba(201,169,110,.16); border-left-color:#b88a45; }
+body.os-staff .modal-panel .enc-sec-team .enc-sec-title{ color:#8a5b22; }
+body.os-staff .modal-panel .enc-sec-release{ background:rgba(143,174,139,.16); border-left-color:#6f9a69; }
+body.os-staff .modal-panel .enc-sec-release .enc-sec-title{ color:#4c7446; }
+body.os-staff .os-cream-tab .card{ padding:22px 24px; }
+body.os-staff .modal-head{ background:var(--os-paper); border-radius:20px 20px 0 0; }
+/* section titles on cream panels read as titles */
+:is(.os-cream-tab .card, .modal-panel) > p.text-sm.text-white\/50:first-child,
+:is(.os-cream-tab .card, .modal-panel) > div:first-child > p.text-sm.text-white\/50:first-child,
+:is(.os-cream-tab .card, .modal-panel) > div:first-child > div > p.text-sm.text-white\/50:first-child{ color:var(--os-paper-ink) !important; font-size:17px; font-weight:600; }

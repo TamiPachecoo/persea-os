@@ -3249,7 +3249,7 @@ async function render() {
     ${osStatsStrip({ journey, state, deliverables: osDeliverables(imageProject, headerMaterials), nextMeeting })}
 
     ${tabBarHtml()}
-    <div id="tab-content">${TAB_CONTENT[activeTab] || ''}</div>
+    <div id="tab-content" class="${activeTab === 'mensagens' ? 'os-cream-tab' : ''}">${TAB_CONTENT[activeTab] || ''}</div>
 
     ${dangerZoneCard()}
   `;

@@ -297,7 +297,7 @@ function generatedHtml(items) {
   const shown = genFilter === 'all' ? items : items.filter((i) => i.cat === genFilter);
   const pill = (k, l) => `<button type="button" data-gen="${k}" class="os-gen-pill ${genFilter === k ? 'on' : ''}">${l} (${counts[k]})</button>`;
   return `
-    <section class="os-paper os-gen">
+    <section class="os-paper os-gen" id="gerado">
       <div class="flex items-center justify-between gap-3 flex-wrap mb-2">
         <h2 class="os-paper-title os-serif">Tudo o que já foi gerado para você</h2>
         <div class="flex gap-2 flex-wrap">${pill('all', 'Todos')}${pill('enc', 'Encontros')}${pill('ent', 'Entregáveis')}${pill('mat', 'Materiais')}</div>
@@ -376,7 +376,7 @@ async function renderJourneyHome({ state, nextMeeting, timeline, programDef }) {
     <h2 class="os-section-h">Acesso rápido</h2>
     <section class="os-quick">
       <a href="encontros.html" class="os-quick-card">${icon('calendar', 28)}<div><p>Meus Encontros</p><span>Revise tudo o que já definimos</span></div>${icon('chevronRight', 18)}</a>
-      <a href="content.html" class="os-quick-card">${icon('layers', 28)}<div><p>Todos os Materiais</p><span>Aulas, arquivos, referências e links</span></div>${icon('chevronRight', 18)}</a>
+      <a href="#gerado" class="os-quick-card">${icon('layers', 28)}<div><p>Tudo o que foi gerado</p><span>Gravações, entregáveis e materiais</span></div>${icon('chevronRight', 18)}</a>
       <a href="images.html" class="os-quick-card">${icon('box', 28)}<div><p>Meus Entregáveis</p><span>Materiais produzidos para você</span></div>${icon('chevronRight', 18)}</a>
       <a href="#pendencias" class="os-quick-card">${icon('checkCircle', 28)}<div><p>Minhas Pendências</p><span>Ações da sua jornada</span></div>${pend.length ? `<b class="os-cnav-badge">${pend.length}</b>` : icon('chevronRight', 18)}</a>
     </section>

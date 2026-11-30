@@ -7,6 +7,7 @@
 // Filterable (which reports to show, by program, engagement window,
 // forecast horizon) and exportable (CSV per report, print/PDF for the
 // whole page) — Nay asked to be able to narrow down and take reports with her.
+import { icon } from '../shared/icons.js';
 import { MockDB, PROGRAMS, PROGRAM_LABEL, PROGRAM_LABEL_BY_SLUG } from '../shared/mock-db.js';
 import { renderShell, card, formatDate, downloadCSV, brl } from '../shared/ui.js';
 import { requireProfile } from '../shared/supabase-auth.js';
@@ -422,20 +423,16 @@ function renderRealFinancial() {
   const monthLabel = (ym) => new Date(`${ym}-01T12:00:00`).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
   const kpi = (label, value, color = '') => `<div><p class="text-white/40 text-xs mb-1">${label}</p><p class="text-2xl font-serif" style="${color}">${value}</p></div>`;
 
+  void kpi;
   return `
-    ${card(`
-      <div class="flex items-center justify-between mb-1 flex-wrap gap-2">
-        <p class="text-sm text-white/50">Financeiro · ${fmtDay(v.from)} a ${fmtDay(v.to)}${realFilters.program ? ` · ${PROGRAM_LABEL_BY_SLUG[realFilters.program] || realFilters.program}` : ''}</p>
-      </div>
-      <p class="text-xs text-white/20 mb-5">Recebido = pagamentos confirmados (SumUp ou marcados como recebidos), pela data em que foram recebidos. Clientes de demonstração não entram.</p>
-      <div class="grid sm:grid-cols-4 gap-4">
-        ${kpi('Recebido no período', brlC(received), 'color:var(--gold);')}
-        ${kpi('Em aberto no período', brlC(dueSum))}
-        ${kpi('Em atraso (hoje)', brlC(overdueSum), overdueSum ? 'color:var(--terracotta);' : '')}
-        ${kpi('Saldo total a receber', brlC(openSum))}
-      </div>
-      ${v.permutaSum ? `<p class="text-xs text-white/40 mt-4">Permuta no período: <b>${brlC(v.permutaSum)}</b> abatido de contratos em serviços ou produtos. Não entra no Recebido.</p>` : ''}
-    `, 'mb-6')}
+    <section class="os-stats">
+      <div class="os-stat">${icon('checkCircle', 30)}<div><p class="os-stat-label">Recebido no período</p><p class="os-stat-value" style="color:var(--os-gold);">${brlC(received)}</p></div></div>
+      <div class="os-stat">${icon('calendar', 30)}<div><p class="os-stat-label">Em aberto no período</p><p class="os-stat-value">${brlC(dueSum)}</p></div></div>
+      <div class="os-stat">${icon('hourglass', 30)}<div><p class="os-stat-label">Em atraso (hoje)</p><p class="os-stat-value" style="${overdueSum ? 'color:#e39a8a;' : ''}">${brlC(overdueSum)}</p></div></div>
+      <div class="os-stat">${icon('card', 30)}<div><p class="os-stat-label">Saldo total a receber</p><p class="os-stat-value">${brlC(openSum)}</p></div></div>
+    </section>
+    <p class="text-xs mb-6" style="color:var(--os-muted);">${fmtDay(v.from)} a ${fmtDay(v.to)}${realFilters.program ? ` · ${PROGRAM_LABEL_BY_SLUG[realFilters.program] || realFilters.program}` : ''} · Recebido = pagamentos confirmados (SumUp ou marcados como recebidos), pela data em que foram recebidos. Clientes de demonstração não entram.${v.permutaSum ? ` Permuta no período: <b>${brlC(v.permutaSum)}</b> (abatido em serviços ou produtos, fora do Recebido).` : ''}</p>
+    <div class="os-cream-tab">
     <div class="grid md:grid-cols-2 gap-6 mb-6">
       ${card(`
         <p class="text-sm text-white/50 mb-4">Recebido por mês</p>
@@ -489,6 +486,7 @@ function renderRealFinancial() {
           <div class="flex items-center gap-3"><span>${brlC(l.outstanding_cents)}</span>${l.due_date < isoDay(new Date()) ? '<span class="badge badge-locked">Em atraso</span>' : ''}</div>
         </div>`).join('')}</div>` : '<p class="text-sm" style="color:var(--muted);">Nenhuma parcela em aberto neste período.</p>'}
     `, 'mb-8')}
+    </div>
   `;
 }
 
@@ -599,8 +597,8 @@ function dailyChart(d) {
 
 function renderSite() {
   const head = `
-    <div class="flex items-center justify-between gap-3 flex-wrap mb-4 mt-12">
-      <div><p class="text-white/40 text-sm mb-1">Relatórios</p><h2 class="text-2xl font-serif">Site: visitas e cliques</h2></div>
+    <div class="flex items-end justify-between gap-3 flex-wrap mb-4 mt-12">
+      <div><p class="os-chero-kicker">Relatórios</p><h2 class="os-chero-title" style="font-size:30px;">Site: visitas e cliques</h2></div>
       <select id="site-days" class="field text-sm" style="width:auto;">
         ${[[7, 'Últimos 7 dias'], [30, 'Últimos 30 dias'], [90, 'Últimos 90 dias'], [365, 'Último ano']].map(([v, l]) => `<option value="${v}" ${siteFilters.days === v ? 'selected' : ''}>${l}</option>`).join('')}
       </select>
@@ -629,7 +627,7 @@ function renderSite() {
       ${rStat(siteData.roteiroLeads || 0, (siteData.roteiroLeads === 1 ? 'novo lead' : 'novos leads') + ' no CRM')}
       ${rStat(rGenerated, 'roteiros gerados')}
     </div>`, 'mb-4');
-  return head + `
+  return head + `<div class="os-cream-tab">
     <div class="grid sm:grid-cols-2 gap-4 mb-4">${tile('naymurta')}${tile('experience')}</div>
     ${roteiro}
     ${card(`<p class="text-sm text-white/50 mb-4">Visitas por dia <span class="text-xs text-white/30">(os dois sites; passe o mouse numa barra para ver o dia)</span></p>${dailyChart(siteData)}`, 'mb-4')}
@@ -639,12 +637,13 @@ function renderSite() {
       ${card(`<p class="text-sm text-white/50 mb-4">Aparelho</p>${barList(devices, 'Nenhuma visita ainda.')}`)}
       ${card(`<p class="text-sm text-white/50 mb-4">Páginas mais vistas</p>${barList(pages, 'Nenhuma visita ainda.')}`)}
     </div>
-    <p class="text-xs text-white/20 mt-4">Contagem própria, sem cookies e sem dados pessoais. Uma visita é uma pessoa navegando numa aba do navegador; começou a contar em 9 de outubro de 2026.</p>`;
+    </div>
+    <p class="text-xs mt-4" style="color:var(--os-muted);">Contagem própria, sem cookies e sem dados pessoais. Uma visita é uma pessoa navegando numa aba do navegador; começou a contar em 9 de outubro de 2026.</p>`;
 }
 
 function renderReal() {
   content.innerHTML = `
-    <div class="mb-8"><p class="text-white/40 text-sm mb-1">Relatórios</p><h1 class="text-3xl font-serif">Relatório Financeiro</h1></div>
+    <header class="os-chero"><p class="os-chero-kicker">Relatórios</p><h1 class="os-chero-title">Relatório Financeiro</h1><p class="os-chero-desc">Recebimentos, valores em aberto e o movimento do site.</p></header>
     ${renderRealFilters()}
     ${renderRealFinancial()}
     <p class="text-xs text-white/20 no-print">Os relatórios de impacto, adesão e engajamento ainda não estão ligados aos dados reais e ficam ocultos aqui para não mostrar números de demonstração.</p>

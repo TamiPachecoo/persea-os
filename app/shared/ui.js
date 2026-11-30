@@ -161,7 +161,6 @@ function clientNav() {
   return [
     ['program.html', `${lock}Minha Jornada`],
     ['encontros.html', 'Encontros'],
-    ['content.html', `${lock}Conteúdos`],
     ['financial.html', 'Financeiro'],
   ];
 }
@@ -217,10 +216,9 @@ const MOBILE_NAV_CONFIG = {
     tabs: [
       ['program.html', 'Início', MOBILE_TAB_ICON.home],
       ['encontros.html', 'Encontros', MOBILE_TAB_ICON.calendar],
-      ['content.html', 'Materiais', MOBILE_TAB_ICON.content],
+      ['images.html', 'Entregáveis', MOBILE_TAB_ICON.content],
     ],
     mais: [
-      ['images.html', 'Entregáveis'],
       ['program.html#pendencias', 'Pendências'],
       ['financial.html', 'Financeiro'],
       ['questionnaire.html', 'Diagnóstico Estratégico de Entrada'],
@@ -238,10 +236,6 @@ const MOBILE_NAV_CONFIG = {
     ],
     mais: [
       ['tarefas.html', 'Tarefas'],
-      ['content.html', 'Conteúdos'],
-      ['assistente.html', 'Assistente'],
-      ['events.html', 'Eventos'],
-      ['diagnostico.html', 'Diagnóstico'],
       ['reports.html', 'Relatórios'],
     ],
   },
@@ -256,7 +250,6 @@ const MOBILE_NAV_CONFIG = {
     mais: [
       ['leads.html', 'Cadastros'],
       ['financial.html', 'Financeiro'],
-      ['events.html', 'Eventos'],
     ],
   },
 };
@@ -342,10 +335,6 @@ const ADMIN_NAV = [
   ['agenda.html', 'Agenda'],
   ['crm.html', 'Clientes'],
   ['tarefas.html', 'Tarefas'],
-  ['content.html', 'Conteúdos'],
-  ['assistente.html', 'Assistente'],
-  ['events.html', 'Eventos'],
-  ['diagnostico.html', 'Diagnóstico'],
   ['financial.html', 'Financeiro'],
   ['reports.html', 'Relatórios'],
 ];
@@ -365,7 +354,6 @@ const ASSISTANT_NAV = [
   ['leads.html', 'Cadastros'],
   ['clients.html', 'Clientes'],
   ['financial.html', 'Financeiro'],
-  ['events.html', 'Eventos'],
 ];
 
 export function renderParticles(count = 16) {
@@ -539,7 +527,6 @@ document.addEventListener('click', (e) => {
 const CLIENT_OS_NAV = [
   ['program.html', 'Minha Jornada', 'home'],
   ['encontros.html', 'Encontros', 'calendar'],
-  ['content.html', 'Materiais', 'layers'],
   ['images.html', 'Entregáveis', 'box'],
   ['program.html#pendencias', 'Pendências', 'checkSquare'],
   ['financial.html', 'Financeiro', 'card'],
