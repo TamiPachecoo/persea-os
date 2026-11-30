@@ -1491,3 +1491,14 @@ html, body{ overflow-x:hidden; }
   .os-cbrand-mobile{ height:64px; }
 }
 .os-cside{ padding-top:env(safe-area-inset-top); }
+
+/* Phone polish (Nov 2026): the "Mais" sheet and other floating surfaces
+   must be solid — under .os-staff --card is a translucent tint meant for
+   panels sitting on the dark page, which made the sheet unreadable. */
+body.os-staff .mobile-nav-panel{ background:#221811; border-top-color:rgba(255,236,210,.12); }
+body.os-staff .mobile-nav-scrim{ background:rgba(10,7,5,.72); }
+@media (max-width:760px){
+  .os-hero-actions{ justify-content:flex-end; }
+  .os-hero-actions .os-kebab{ margin-left:auto; }
+  .os-kebab .os-menu{ right:0; left:auto; max-width:calc(100vw - 32px); }
+}

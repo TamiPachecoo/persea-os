@@ -70,7 +70,7 @@ export const PROGRAM_DEFS = [
   // business decision: it is no longer part of the system. The two current
   // products are Persea Essencial and Persea Premium only.
 ];
-export const PROGRAM_LABEL_BY_SLUG = Object.fromEntries(PROGRAM_DEFS.map((p) => [p.slug, p.name]));
+export const PROGRAM_LABEL_BY_SLUG = { ...Object.fromEntries(PROGRAM_DEFS.map((p) => [p.slug, p.name])), 'ascensao-marca': 'Ascensão da Marca' };
 
 // --- Nova Persea methodology: the E1-E8 encounter journey ------------------
 // Single source of truth for encounter numbers/names/phases, so nothing
