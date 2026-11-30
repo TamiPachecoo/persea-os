@@ -1290,3 +1290,35 @@ body.os-client .font-serif{ font-style:italic; }
 .os-paper .enc-sec a[style*="var(--muted)"]{ color:var(--os-paper-muted) !important; }
 .os-paper .badge-completed{ color:#3f6b39; border-color:rgba(76,116,70,.4); background:rgba(143,174,139,.22); }
 .os-paper .badge-progress{ color:#8a5b22; border-color:rgba(184,134,58,.45); background:rgba(214,168,102,.2); }
+/* Staff — Plano de encontros (Encontros tab) */
+.os-plan-tag{ font-size:12px; padding:5px 12px; border-radius:999px; background:rgba(214,168,102,.25); color:#7a5426; font-weight:500; }
+.os-plan-row{ display:flex; align-items:flex-start; gap:14px; padding:12px 14px; border:1px solid var(--os-paper-line); border-radius:14px; background:rgba(255,255,255,.5); margin-bottom:8px; }
+.os-plan-pos{ flex:none; width:32px; height:32px; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; font-weight:600; font-size:14px; border:1.5px solid rgba(70,45,20,.3); background:var(--os-paper); margin-top:1px; }
+.os-plan-done .os-plan-pos{ background:#557a4a; border-color:#557a4a; color:#fff; }
+.os-plan-sched .os-plan-pos, .os-plan-next .os-plan-pos{ background:#e2b677; border-color:#e2b677; }
+.os-plan-sched, .os-plan-next{ background:rgba(214,168,102,.14); border-color:rgba(196,140,70,.4); }
+.os-plan-body{ flex:1; min-width:0; }
+.os-plan-body > summary, .os-plan-out > summary{ list-style:none; cursor:pointer; display:flex; flex-direction:column; gap:2px; }
+.os-plan-body > summary::-webkit-details-marker, .os-plan-out > summary::-webkit-details-marker{ display:none; }
+.os-plan-name{ font-size:15px; }
+.os-plan-name::after{ content:' ▾'; font-size:11px; color:var(--os-paper-muted); }
+.os-plan-status{ font-size:12.5px; color:var(--os-paper-muted); }
+.os-plan-sched .os-plan-status, .os-plan-next .os-plan-status{ color:#8a5b22; }
+.os-plan-led{ font-size:10.5px; font-weight:600; letter-spacing:.06em; text-transform:uppercase; padding:2px 8px; border-radius:999px; background:rgba(95,134,171,.18); color:#3f6a92; margin-left:4px; vertical-align:2px; }
+.os-plan-detail{ margin-top:10px; padding-top:10px; border-top:1px dashed var(--os-paper-line); }
+.os-plan-offer{ font-size:13.5px; color:var(--os-paper-ink); margin-bottom:5px; line-height:1.5; }
+.os-plan-offer b{ font-weight:600; }
+.os-plan-actions{ flex:none; display:flex; align-items:center; gap:6px; }
+.os-plan .enc-order-btn{ width:32px; height:32px; border-radius:9px; border:1px solid var(--os-paper-line); background:#fff; color:var(--os-paper-ink); cursor:pointer; }
+.os-plan .enc-order-btn:disabled{ opacity:.3; cursor:default; }
+.os-plan-out{ display:block; opacity:.7; background:transparent; }
+.os-plan .field{ background:#fff; color:var(--os-paper-ink); border-color:var(--os-paper-line); }
+@media (max-width:760px){ .os-plan-row{ flex-wrap:wrap; } .os-plan-actions{ width:100%; justify-content:flex-end; } }
+/* Staff tabs — one look everywhere: card titles read as titles, inner boxes rounded */
+body.os-staff .card > p.text-sm.text-white\/50:first-child,
+body.os-staff .card > div:first-child > p.text-sm.text-white\/50:first-child,
+body.os-staff .card > div:first-child > div > p.text-sm.text-white\/50:first-child{ font-size:17px; font-weight:600; color:var(--os-text); letter-spacing:.005em; margin-bottom:4px; }
+body.os-staff .card .rounded{ border-radius:14px; }
+body.os-staff .card form.rounded, body.os-staff .card [data-shared-form]{ border-radius:16px; }
+body.os-staff .card .field{ background:rgba(255,236,210,.04); }
+body.os-staff .os-main .text-3xl.font-serif{ font-size:clamp(28px, 3vw, 38px); }

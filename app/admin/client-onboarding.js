@@ -857,6 +857,88 @@ function encounterTrackCard(journey, refs, activityStatus, plan) {
   return studentTrackHtml(nodes, { title: 'Linha dos encontros', subtitle });
 }
 
+// Encontros tab (Nov 2026): Nay's plan for this student — every encounter
+// she offers (what the student does before it, what the team prepares, what
+// the student receives), in THIS student's order, with ↑ ↓ to reorder and
+// "Agendar" on each. Encounters outside her program (Premium-only, or in a
+// phase Nay skipped) are listed apart. Same #encounter-plan form, so saving
+// works exactly as before (wireEncounterTrack).
+const PLAN_STATUS = { completed: ['Concluído', 'done'], scheduled: ['Agendado', 'sched'], pending: ['Próximo · a agendar', 'next'], waiting_on_client: ['Próximo · aguardando a cliente', 'next'], locked: ['Mais adiante', 'later'] };
+function osEncounterPlanHtml(client, refs, plan, journey) {
+  const seq = clientSequence(refs.defs, client, plan);
+  if (!seq.length) return '';
+  const custom = !!plan?.encounter_order?.length;
+  const byNumber = new Map((journey || []).map((e) => [e.number, e]));
+  const inSeq = new Set(seq.map((d) => d.number));
+  const outside = refs.defs.filter((d) => !inSeq.has(d.number));
+  const offer = (d) => {
+    const hw = homeworkFor(d.number, refs, encounterCtx?.activityStatus);
+    const del = teamDeliverablesFor(d.number, refs);
+    const line = (label, items) => items.length ? `<p class="os-plan-offer"><b>${label}:</b> ${items.map(escHtml).join(' · ')}</p>` : '';
+    return `
+      ${d.purpose ? `<p class="os-plan-offer">${escHtml(d.purpose)}</p>` : ''}
+      ${line('A cliente faz antes', hw.map((h) => h.title))}
+      ${line('A equipe prepara', del.prep)}
+      ${line('A cliente recebe', del.released)}`;
+  };
+  return `
+    <section class="os-paper os-plan mb-6">
+      <div class="flex items-start justify-between gap-3 flex-wrap">
+        <div>
+          <h2 class="os-paper-title">Plano de encontros de ${escHtml(client.full_name.split(' ')[0])}</h2>
+          <p class="os-paper-sub">Tudo o que cada encontro oferece, na ordem em que ela vai passar por eles. Use ↑ ↓ para mudar a ordem só para ela. Ela vê apenas “Encontro 1, 2, 3…”, nesta ordem.</p>
+        </div>
+        <span class="os-plan-tag">${custom ? 'Ordem personalizada' : 'Ordem padrão'}</span>
+      </div>
+      <form id="encounter-plan" class="mt-4">
+        <div id="enc-order-list">
+          ${seq.map((d, i) => {
+            const j = byNumber.get(d.number) || {};
+            const [stLabel, stCls] = PLAN_STATUS[j.status] || ['Mais adiante', 'later'];
+            const canSchedule = !['completed', 'scheduled', 'skipped'].includes(j.status);
+            return `
+            <div class="os-plan-row os-plan-${stCls}" data-order-number="${d.number}">
+              <span class="os-plan-pos" data-order-pos>${i + 1}</span>
+              <details class="os-plan-body">
+                <summary>
+                  <span class="os-plan-name"><b>E${d.number}</b> — ${escHtml(d.name)}${d.premium_only ? ' <span class="os-step-prem">Premium</span>' : ''}${d.led_by_role === 'assistant' ? ' <span class="os-plan-led">assistente</span>' : ''}</span>
+                  <span class="os-plan-status">${stLabel}${j.status === 'scheduled' && j.scheduledAt ? ` · ${formatDateTime(j.scheduledAt)}` : ''}</span>
+                </summary>
+                <div class="os-plan-detail">${offer(d)}</div>
+              </details>
+              <div class="os-plan-actions">
+                ${canSchedule ? `<button type="button" class="os-paper-btn" data-plan-schedule="${d.number}">Agendar</button>` : ''}
+                <button type="button" class="os-paper-btn" data-plan-open="${d.number}">Ver tudo</button>
+                <button type="button" class="enc-order-btn" data-order-move="-1" aria-label="Subir E${d.number}" ${i === 0 ? 'disabled' : ''}>↑</button>
+                <button type="button" class="enc-order-btn" data-order-move="1" aria-label="Descer E${d.number}" ${i === seq.length - 1 ? 'disabled' : ''}>↓</button>
+              </div>
+            </div>`;
+          }).join('')}
+        </div>
+        ${outside.length ? `
+          <p class="os-paper-kicker mt-5 mb-2" style="font-size:13px;">Fora da jornada dela</p>
+          ${outside.map((d) => `
+            <details class="os-plan-row os-plan-out">
+              <summary><span class="os-plan-name"><b>E${d.number}</b> — ${escHtml(d.name)}</span><span class="os-plan-status">${d.premium_only && client.tier !== 'premium' ? 'Só no Premium' : 'Fase pulada'}</span></summary>
+              <div class="os-plan-detail">${offer(d)}</div>
+            </details>`).join('')}` : ''}
+        <div class="flex items-end justify-between gap-3 mt-5 flex-wrap">
+          <div>
+            <label class="os-paper-sub block mb-1">Encontro atual</label>
+            <select name="current_encounter" class="field text-sm" style="width:auto;">
+              <option value="">Automático (pelos encontros realizados)</option>
+              ${seq.map((d) => `<option value="${d.number}" ${plan?.current_encounter === d.number ? 'selected' : ''}>E${d.number} — ${escHtml(d.name)}</option>`).join('')}
+            </select>
+          </div>
+          <div class="flex gap-2 flex-wrap">
+            ${custom ? '<button type="button" id="encounter-plan-reset" class="os-paper-btn">Voltar à ordem padrão</button>' : ''}
+            <button type="submit" class="btn-primary" style="padding:9px 18px;font-size:12.5px;">Salvar ordem</button>
+          </div>
+        </div>
+      </form>
+    </section>`;
+}
+
 function encounterPlanCard(client, refs, plan) {
   const seq = clientSequence(refs.defs, client, plan);
   if (!seq.length) return '';
@@ -916,7 +998,8 @@ function wireEncounterTrack(root) {
   const refreshButtons = () => {
     const rows = [...listEl.querySelectorAll('[data-order-number]')];
     rows.forEach((r, i) => {
-      r.querySelector('span').textContent = `${i + 1}.`;
+      const pos = r.querySelector('[data-order-pos]');
+      if (pos) pos.textContent = String(i + 1); else r.querySelector('span').textContent = `${i + 1}.`;
       r.querySelector('[data-order-move="-1"]').disabled = i === 0;
       r.querySelector('[data-order-move="1"]').disabled = i === rows.length - 1;
     });
@@ -3047,14 +3130,10 @@ async function render() {
     jornada: `
       ${osJourneyOverview({ journey, nextMeeting, refs: encRefs, activityStatus: encounterCtx.activityStatus })}
       ${nextActionCard(status.nextAction)}
-      ${programSummaryHtml}
       <div id="client-team-tasks"></div>
-      ${encounterTrackCard(journey, encRefs, encounterCtx.activityStatus, encPlan)}
-      ${encounterPlanCard(client, encRefs, encPlan)}
-      ${journeyControlCard(client, state)}
-      ${phaseBreakdownCard(state, journey)}
+      ${journey?.length ? '' : programSummaryHtml}
     `,
-    encontros: encontros ? encontrosTabHtml(encontros, imageProject) : '',
+    encontros: encontros ? `${osEncounterPlanHtml(client, encRefs, encPlan, journey)}${journeyControlCard(client, state)}${encontrosTabHtml(encontros, imageProject)}` : '',
     questionarios: questionnairesTabHtml({ extraction, archetypeState, surveyState, valueAssessment }),
     mensagens: messagesData ? messagesTabHtml({ client, partyInfo, finState }, messagesData) : '',
     financeiro: `
@@ -3190,7 +3269,12 @@ async function render() {
     wireEncounterTrack(content);
     mountClientTasks(content.querySelector('#client-team-tasks'), profile, clientId).catch(() => {});
   }
-  if (encontros) { wireEncontrosTab(encontros); wireMaterialSlots(encontros.materials); }
+  if (encontros) {
+    wireEncontrosTab(encontros); wireMaterialSlots(encontros.materials);
+    wireEncounterTrack(content);
+    content.querySelectorAll('[data-plan-schedule]').forEach((b) => b.addEventListener('click', () => { const d = (journey || []).find((x) => x.number === Number(b.dataset.planSchedule)) || encRefs.defByNumber.get(Number(b.dataset.planSchedule)); if (d) openScheduleNextModal(d); }));
+    content.querySelectorAll('[data-plan-open]').forEach((b) => b.addEventListener('click', () => { const d = (journey || []).find((x) => x.number === Number(b.dataset.planOpen)) || encRefs.defByNumber.get(Number(b.dataset.planOpen)); if (d) openEncounterDetailModal(d); }));
+  }
   if (jornadaMaterials) wireMaterialSlots(jornadaMaterials);
   if (messagesData) wireMessagesTab({ client, partyInfo, finState });
   if (activeTab === 'direcao-marca' && isAssistant && isValidHttpUrl(brandState.bdRow?.pinterest_url)) {
