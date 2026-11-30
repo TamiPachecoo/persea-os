@@ -103,12 +103,12 @@ async function render() {
   ]);
 
   content.innerHTML = `
-    <div class="mb-10">
-      <p class="text-white/40 text-sm mb-1">Central de Conteúdos</p>
-      <h1 class="text-3xl font-serif">${isPersea ? 'Conteúdos da Metodologia PERSEA' : 'Seus Conteúdos'}</h1>
-      <p class="text-sm text-white/40 mt-2 mb-5 max-w-xl">Acesse suas aulas e materiais disponíveis na Hubla.</p>
-      ${heroCta(tenant?.hubla_all_content_url)}
-    </div>
+    <header class="os-chero">
+      <p class="os-chero-kicker">Materiais</p>
+      <h1 class="os-chero-title">${isPersea ? 'Conteúdos da Metodologia PERSEA' : 'Seus Conteúdos'}</h1>
+      <p class="os-chero-desc">Suas aulas, arquivos, referências e links.</p>
+      <div class="mt-4">${heroCta(tenant?.hubla_all_content_url)}</div>
+    </header>
 
     ${recommendedHtml}
 

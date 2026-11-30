@@ -37,7 +37,7 @@ const __clientCtx = await getCurrentClientContext('../login.html', { page: 'imag
 if (!__clientCtx) throw new Error('not authorized');
 const clientId = __clientCtx.clientId;
 const client = __clientCtx.client;
-document.body.innerHTML = renderShell({ role: 'client', program: __clientCtx?.client?.program_slug, active: 'program.html', title: 'Upload das Imagens' });
+document.body.innerHTML = renderShell({ role: 'client', program: __clientCtx?.client?.program_slug, active: 'images.html', title: 'Entregáveis' });
 initClientSwitcher();
 const content = document.getElementById('app-content');
 
@@ -175,7 +175,11 @@ const gateNotes = imagesGateNotes(imagesGate);
 
 function renderLocked() {
   content.innerHTML = `
-    <a href="program.html" class="btn-text mb-6 inline-block">&larr; Seu Programa</a>
+    <header class="os-chero">
+      <p class="os-chero-kicker">Entregáveis</p>
+      <h1 class="os-chero-title">Meus Entregáveis</h1>
+      <p class="os-chero-desc">Os materiais que a equipe produziu para você e o envio das suas fotos.</p>
+    </header>
     ${card(`
       <p class="text-xs uppercase mb-2" style="color:var(--terracotta);letter-spacing:.24em;">Upload das Imagens</p>
       <p class="text-xl font-serif mb-3">🔒 ${gateNotes.locked}</p>
@@ -192,7 +196,11 @@ async function render() {
   const [images, reminder, deliveredMaterialsHtml] = await Promise.all([loadImages(), loadPhotoReminder(), renderDeliveredMaterials()]);
 
   content.innerHTML = `
-    <a href="program.html" class="btn-text mb-6 inline-block">&larr; Seu Programa</a>
+    <header class="os-chero">
+      <p class="os-chero-kicker">Entregáveis</p>
+      <h1 class="os-chero-title">Meus Entregáveis</h1>
+      <p class="os-chero-desc">Os materiais que a equipe produziu para você e o envio das suas fotos.</p>
+    </header>
     ${deliveredMaterialsHtml}
     ${reminder?.sent_at && status !== 'aprovado' ? card(`
       <p class="text-sm font-medium mb-1" style="color:var(--terracotta);">🔔 A equipe está aguardando suas fotos</p>

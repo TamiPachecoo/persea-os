@@ -12,6 +12,7 @@
 // against them still counts toward "Recebido" (it's real money, it doesn't
 // un-happen when a plan is renegotiated).
 import { getCurrentClientContext } from '../shared/client-context.js';
+import { icon } from '../shared/icons.js';
 import { supabase } from '../shared/supabase-client.js';
 import { loadActiveObligations, summarizeObligations } from '../shared/financial-model.js';
 import {
@@ -85,10 +86,11 @@ async function render() {
 
   if (!contract) {
     content.innerHTML = `
-      <div class="mb-8">
-        <p class="text-white/40 text-sm mb-1">Financeiro</p>
-        <h1 class="text-3xl font-serif">Seu Contrato e Pagamentos</h1>
-      </div>
+<header class="os-chero">
+      <p class="os-chero-kicker">Financeiro</p>
+      <h1 class="os-chero-title">Seu Contrato e Pagamentos</h1>
+      <p class="os-chero-desc">Valores, parcelas, comprovantes e notas fiscais.</p>
+    </header>
       ${card('<p class="text-sm" style="color:var(--muted);">Seu plano financeiro ainda não está disponível — ele aparece aqui assim que seu contrato for preparado.</p>')}
     `;
     return;
@@ -118,24 +120,18 @@ async function render() {
   const nextDue = (lines || []).filter((l) => l.effective_status !== 'paid' && l.method !== 'permuta').sort((a, b) => new Date(a.due_date) - new Date(b.due_date))[0];
 
   content.innerHTML = `
-    <div class="mb-8">
-      <p class="text-white/40 text-sm mb-1">Financeiro</p>
-      <h1 class="text-3xl font-serif">Seu Contrato e Pagamentos</h1>
-    </div>
+<header class="os-chero">
+      <p class="os-chero-kicker">Financeiro</p>
+      <h1 class="os-chero-title">Seu Contrato e Pagamentos</h1>
+      <p class="os-chero-desc">Valores, parcelas, comprovantes e notas fiscais.</p>
+    </header>
 
-    ${card(`
-      <p class="text-sm text-white/50 mb-4">Resumo</p>
-      <div class="grid sm:grid-cols-2 gap-4 text-sm">
-        <div><p class="text-white/40 text-xs mb-1">Valor Contratado</p><p class="text-xl font-serif">${contract.value_cents != null ? brl(contract.value_cents / 100) : '—'}</p></div>
-        <div><p class="text-white/40 text-xs mb-1">Já Pago</p><p class="text-xl font-serif">${brl(recebidoCents / 100)}</p></div>
-        <div><p class="text-white/40 text-xs mb-1">Falta Pagar</p><p class="text-xl font-serif">${brl(aReceberCents / 100)}</p></div>
-        <div>
-          <p class="text-white/40 text-xs mb-1">Próximo Vencimento</p>
-          <p class="text-xl font-serif">${nextDue ? formatDate(nextDue.due_date) : 'Tudo em dia ✦'}</p>
-        </div>
-      </div>
-      ${emAtrasoCents > 0 ? `<p class="text-sm mt-4" style="color:var(--terracotta);">⚠ ${brl(emAtrasoCents / 100)} em atraso</p>` : ''}
-    `, 'mb-8')}
+    <section class="os-stats">
+      <div class="os-stat">${icon('card', 30)}<div><p class="os-stat-label">Valor contratado</p><p class="os-stat-value">${contract.value_cents != null ? brl(contract.value_cents / 100) : '—'}</p></div></div>
+      <div class="os-stat">${icon('checkCircle', 30)}<div><p class="os-stat-label">Já pago</p><p class="os-stat-value">${brl(recebidoCents / 100)}</p></div></div>
+      <div class="os-stat">${icon('hourglass', 30)}<div><p class="os-stat-label">Falta pagar</p><p class="os-stat-value">${brl(aReceberCents / 100)}</p>${emAtrasoCents > 0 ? `<p class="os-stat-note" style="color:#e39a8a;">⚠ ${brl(emAtrasoCents / 100)} em atraso</p>` : ''}</div></div>
+      <div class="os-stat">${icon('calendar', 30)}<div><p class="os-stat-label">Próximo vencimento</p><p class="os-stat-value">${nextDue ? formatDate(nextDue.due_date) : 'Tudo em dia ✦'}</p></div></div>
+    </section>
 
     ${linesErr ? '' : card(`
       <p class="text-sm text-white/50 mb-1">Parcelas do Plano Atual</p>
