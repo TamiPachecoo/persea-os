@@ -2849,7 +2849,7 @@ async function openEncounterDetailModal(def) {
       ${detail}
     </div>`;
   if (!el.isConnected) return;
-  el.querySelector('.modal-body').innerHTML = body;
+  el.innerHTML = body;
   el.querySelector('[data-enc-schedule]')?.addEventListener('click', () => { close(); openScheduleNextModal(def); });
   el.querySelector('[data-enc-goto]')?.addEventListener('click', () => { close(); activeTab = 'encontros'; render(); });
 }

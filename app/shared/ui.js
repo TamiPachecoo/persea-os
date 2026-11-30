@@ -567,8 +567,7 @@ function clientOsShell({ active, program }) {
   }, 300);
   return `
     <div class="os-bg"></div>
-    <div class="app-shell os-shell os-has-side os-client-shell">
-      ${shellViewAs && c ? `<div class="os-viewas">${viewAsBanner(c)}</div>` : ''}
+    <div class="app-shell os-client-shell">
       <aside class="os-side os-cside">
         <a href="program.html" class="os-cbrand">${PERSEA_EMBLEM}<span>PERSEA</span></a>
         ${c ? `<div class="os-cprofile">${photo}<div class="min-w-0"><p class="os-cprofile-name">${String(c.full_name || '').replace(/</g, '&lt;')}</p><p class="os-cprofile-sub">Meu Espaço PERSEA</p></div></div>` : ''}
@@ -579,6 +578,7 @@ function clientOsShell({ active, program }) {
         ${shellViewAs ? '' : `<a href="../index.html" id="logout-link" class="os-cnav-link os-cnav-out">${icon('logout', 20)}<span>Sair</span></a>`}
       </aside>
       <div class="os-cmain">
+        ${shellViewAs && c ? viewAsBanner(c) : ''}
         <div class="os-ctop">
           <a href="program.html" class="os-cbrand os-cbrand-mobile">${PERSEA_EMBLEM.replaceAll('persea-mark-g', 'persea-mark-g2')}<span>PERSEA</span></a>
           <div class="os-top-actions">

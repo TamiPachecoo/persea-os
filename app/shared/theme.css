@@ -1177,9 +1177,10 @@ body.os-staff .divide-y > *{ border-radius:0 !important; }
    Student OS (Nov 2026 redesign, production) — body.os-staff.os-client.
    ====================================================================== */
 body.os-client .font-serif{ font-style:italic; }
-.os-client-shell{ grid-template-columns:268px minmax(0,1fr) !important; grid-template-rows:auto !important; }
-.os-viewas{ grid-column:1/-1; position:sticky; top:0; z-index:60; }
-.os-cside{ grid-row:1 / span 2; top:0; height:100vh; padding:0 14px 24px; display:flex; flex-direction:column; }
+/* Side-by-side (flex), not grid: a grid row shared with the 100vh menu
+   used to push the content down, leaving a blank first screen. */
+.os-client-shell{ position:relative; z-index:1; display:flex; align-items:flex-start; min-height:100vh; }
+.os-cside{ position:sticky; top:0; flex:none; width:268px; height:100vh; overflow-y:auto; padding:0 14px 24px; display:flex; flex-direction:column; border-right:1px solid var(--os-line); background:rgba(10,6,3,.18); }
 .os-cbrand{ display:flex; align-items:center; gap:12px; height:76px; padding-left:14px; font-family:'Playfair Display', serif; font-size:25px; letter-spacing:.12em; color:var(--os-text); text-decoration:none; border-bottom:1px solid var(--os-line); margin:0 -14px 0; padding-left:28px; }
 .os-cprofile{ display:flex; align-items:center; gap:14px; padding:22px 12px; margin:0 -14px 16px; padding-left:24px; border-bottom:1px solid var(--os-line); background:rgba(255,236,210,.025); }
 .os-cprofile-name{ font-size:15.5px; font-weight:500; line-height:1.25; }
@@ -1192,19 +1193,18 @@ body.os-client .font-serif{ font-style:italic; }
 .os-cnav-badge{ margin-left:auto; min-width:22px; height:22px; padding:0 6px; border-radius:11px; background:var(--os-gold); color:var(--os-ink); font-size:12px; font-weight:700; display:inline-flex; align-items:center; justify-content:center; }
 .os-cnav-badge[hidden], .os-bell-dot[hidden]{ display:none; }
 .os-cnav-out{ margin-top:auto; border-top:1px solid var(--os-line); border-radius:0; padding-top:18px; color:var(--os-muted); }
-.os-cmain{ grid-column:2; min-width:0; display:flex; flex-direction:column; }
+.os-cmain{ flex:1; min-width:0; display:flex; flex-direction:column; }
 .os-ctop{ height:76px; display:flex; align-items:center; justify-content:flex-end; padding:0 8px; }
 .os-cbrand-mobile{ display:none; }
 .os-client-shell .os-me{ display:inline-flex; align-items:center; justify-content:center; cursor:default; }
 .os-bell-dot{ position:absolute; top:9px; right:10px; width:9px; height:9px; border-radius:50%; background:#e0894f; box-shadow:0 0 0 2px #1c140e; font-size:0; }
-.os-cmain-in{ grid-column:auto; padding-top:0; }
+.os-cmain-in{ padding:0 32px 64px; }
+.os-cmain-in > #app-content{ max-width:1240px; margin:0 auto; }
 @media (max-width:1023px){
-  .os-client-shell{ grid-template-columns:minmax(0,1fr) !important; }
   .os-cside{ display:none !important; }
-  .os-cmain{ grid-column:1; }
   .os-ctop{ position:sticky; top:0; z-index:40; justify-content:space-between; height:64px; padding:0 8px 0 0; background:rgba(22,15,10,.85); backdrop-filter:blur(12px); border-bottom:1px solid var(--os-line); }
   .os-cbrand-mobile{ display:flex; border:0; height:64px; margin:0; padding-left:16px; font-size:21px; }
-  .os-cmain-in{ padding-top:20px; }
+  .os-cmain-in{ padding:20px 16px 90px; }
 }
 /* Student home (Minha Jornada) */
 .os-serif{ font-family:'Playfair Display', serif; font-style:italic; font-weight:500; }
