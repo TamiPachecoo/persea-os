@@ -228,7 +228,7 @@ export function encounterDetailHtml({ def, homework, deliverables, audience = 'a
 
 // One student's horizontal track (her own order). nodes: [{def, state,
 // hw:{done,total}}], state ∈ done|current|upcoming.
-export function studentTrackHtml(nodes, { title = 'Linha dos encontros', subtitle = '' } = {}) {
+export function studentTrackHtml(nodes, { title = 'Linha dos encontros', subtitle = '', student = false } = {}) {
   if (!nodes.length) return '';
   const cur = nodes.findIndex((n) => n.state === 'current');
   const fill = nodes.length > 1 ? (Math.max(0, cur === -1 ? nodes.length - 1 : cur) / (nodes.length - 1)) * 88 : 0;
@@ -246,13 +246,29 @@ export function studentTrackHtml(nodes, { title = 'Linha dos encontros', subtitl
           const hw = n.hw && n.hw.total ? `<span class="enc-hw ${n.hw.done === n.hw.total ? 'enc-hw-done' : ''}">${n.hw.done}/${n.hw.total} lição</span>` : '';
           return `
             <button type="button" data-encounter-open="${n.def.number}" class="phase-node ${cls}" style="cursor:pointer;">
-              <div class="phase-dot" style="${n.state === 'upcoming' ? 'opacity:.8;' : ''}">${n.state === 'done' ? '&#10003;' : `E${n.def.number}`}</div>
-              <div class="phase-label">${esc(n.def.name)}${hw ? `<br/>${hw}` : ''}</div>
+              <div class="phase-dot" style="${n.state === 'upcoming' ? 'opacity:.8;' : ''}">${n.state === 'done' ? '&#10003;' : student ? nodes.indexOf(n) + 1 : `E${n.def.number}`}</div>
+              <div class="phase-label">${student ? `Encontro ${nodes.indexOf(n) + 1}` : esc(n.def.name)}${hw ? `<br/>${hw}` : ''}</div>
             </button>`;
         }).join('')}
       </div>
       <p class="text-xs text-white/30 mt-3">Toque em um encontro para ver a lição de casa e as entregas.</p>
     </div>`;
+}
+
+// --- Student-facing names ---------------------------------------------
+// Nay arranges each student's encounters her own way, so the student sees
+// them only as "Encontro 1, 2, 3…" in HER order — never E-numbers or names.
+// studentTitler(nodes) rewrites a meeting title such as "E3 — Imagem e
+// Estratégia" to "Encontro 2" when E3 is her second encounter.
+export function studentTitler(nodes) {
+  const pos = new Map((nodes || []).map((n, i) => [n.def.number, i + 1]));
+  return (title) => {
+    const t = String(title || '');
+    const m = t.match(/^\s*E(\d+)\b(\s*[—–-][^·|]*)?/i);
+    if (!m) return t;
+    const p = pos.get(Number(m[1]));
+    return t.replace(m[0], p ? `Encontro ${p}` : 'Encontro').trim();
+  };
 }
 
 // --- The student's own timeline (client app) ---------------------------
@@ -288,7 +304,7 @@ const STATE_LABEL = { done: 'Concluído', current: 'Seu próximo encontro', upco
 // flags } — HTML for her meeting(s) of this encounter (date, link,
 // recording + transcription), the materials with their real links, and the
 // extra material Nay shared; flags = short markers for the summary line.
-function timelineItemHtml(n, refs, extra = null) {
+function timelineItemHtml(n, refs, extra = null, pos = null) {
   const released = teamDeliverablesFor(n.def.number, refs).released;
   const pending = n.homework.filter((h) => !h.completed).length;
   const hwHtml = n.homework.length
@@ -308,9 +324,9 @@ function timelineItemHtml(n, refs, extra = null) {
     <details class="enc-tl-item enc-tl-${n.state}" ${isCurrent ? 'open' : ''}>
       <summary class="flex items-center justify-between gap-3 flex-wrap" style="cursor:pointer;list-style:none;">
         <div class="flex items-center gap-2 min-w-0">
-          <span class="enc-tl-dot">${n.state === 'done' ? '✓' : `E${n.def.number}`}</span>
+          <span class="enc-tl-dot">${n.state === 'done' ? '✓' : pos}</span>
           <div class="min-w-0">
-            <p class="text-sm font-medium">E${n.def.number} · ${esc(n.def.name)}</p>
+            <p class="text-sm font-medium">Encontro ${pos}</p>
             <p class="text-xs" style="color:${isCurrent ? 'var(--gold)' : 'var(--muted)'};">${STATE_LABEL[n.state]} · ${summary}${extra?.flags?.length ? ` · ${extra.flags.join(' · ')}` : ''}</p>
           </div>
         </div>
@@ -329,18 +345,19 @@ function timelineItemHtml(n, refs, extra = null) {
 export function studentTimelineHtml(track, { title = 'Sua linha de encontros', extras = null } = {}) {
   if (!track?.nodes.length) return '';
   const cur = track.nodes.find((n) => n.state === 'current');
+  const curPos = cur ? track.nodes.indexOf(cur) + 1 : null;
   const pending = cur ? cur.homework.filter((h) => !h.completed) : [];
   const nextNote = !cur ? '<p class="text-sm" style="color:#8fae8b;">✓ Todos os encontros concluídos.</p>'
-    : !cur.homework.length ? `<p class="text-sm text-white/60">Nada a concluir antes do E${cur.def.number}. É só comparecer!</p>`
-    : pending.length ? `<p class="text-sm text-white/60">Para o <b>E${cur.def.number} · ${esc(cur.def.name)}</b>, falta concluir: ${pending.map((h) => `<a href="${esc(h.route || '#')}" style="color:var(--cream);text-decoration:underline;text-underline-offset:3px;">${esc(h.title)}</a>`).join(', ')}.</p>`
-    : `<p class="text-sm" style="color:#8fae8b;">✓ Lição de casa do E${cur.def.number} concluída. Tudo pronto para o encontro!</p>`;
+    : !cur.homework.length ? `<p class="text-sm text-white/60">Nada a concluir antes do Encontro ${curPos}. É só comparecer!</p>`
+    : pending.length ? `<p class="text-sm text-white/60">Para o <b>Encontro ${curPos}</b>, falta concluir: ${pending.map((h) => `<a href="${esc(h.route || '#')}" style="color:var(--cream);text-decoration:underline;text-underline-offset:3px;">${esc(h.title)}</a>`).join(', ')}.</p>`
+    : `<p class="text-sm" style="color:#8fae8b;">✓ Lição de casa do Encontro ${curPos} concluída. Tudo pronto para o encontro!</p>`;
   return `
-    ${studentTrackHtml(track.nodes.map(({ def, state, hw }) => ({ def, state, hw })), { title, subtitle: cur ? `Agora: E${cur.def.number} · ${esc(cur.def.name)}` : 'Todos os encontros concluídos' })}
+    ${studentTrackHtml(track.nodes.map(({ def, state, hw }) => ({ def, state, hw })), { title, student: true, subtitle: cur ? `Agora: Encontro ${curPos} de ${track.nodes.length}` : 'Todos os encontros concluídos' })}
     <div class="card mb-6 enc-timeline">
       <p class="text-xs uppercase mb-2" style="color:var(--gold);letter-spacing:.1em;">Antes do seu próximo encontro</p>
       ${nextNote}
       <p class="text-xs uppercase mt-6 mb-2" style="color:var(--muted);letter-spacing:.1em;">Seus encontros — atividades, entregas, materiais e gravações</p>
-      <div class="enc-tl-list">${track.nodes.map((n) => timelineItemHtml(n, track.refs, extras?.get(n.def.number))).join('')}</div>
+      <div class="enc-tl-list">${track.nodes.map((n, i) => timelineItemHtml(n, track.refs, extras?.get(n.def.number), i + 1)).join('')}</div>
     </div>`;
 }
 

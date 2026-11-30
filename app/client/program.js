@@ -14,7 +14,7 @@
 import { getCurrentClientContext } from '../shared/client-context.js';
 import { renderShell, card, progressBar, toast, formatDate, formatDateTime, initClientSwitcher, isValidHttpUrl, externalLinkAttrs, renderPhaseTracker, wirePhaseTrackerNav } from '../shared/ui.js';
 import { loadProgramState, loadNextMeeting } from '../shared/program-model.js';
-import { loadStudentTimeline, studentTimelineHtml, wireStudentTimeline } from '../shared/encounter-journey.js';
+import { loadStudentTimeline, studentTimelineHtml, wireStudentTimeline, studentTitler } from '../shared/encounter-journey.js';
 import { supabase } from '../shared/supabase-client.js';
 import { icon } from '../shared/icons.js';
 import { isProductionEnvironment } from '../shared/environment.js';
@@ -243,6 +243,7 @@ const fmtHour = (iso) => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-di
 const MONTHS = { mensal: 1, trimestral: 3, semestral: 6, anual: 12 };
 let genFilter = 'all';
 
+let tt = (t) => t; // student-facing meeting title (set from her timeline)
 async function loadGenerated(meetings) {
   const ids = meetings.map((m) => m.id);
   const [{ data: arts }, { data: recs }, { data: guides }, materials] = await Promise.all([
@@ -256,14 +257,14 @@ async function loadGenerated(meetings) {
   // Encontros: recordings and transcriptions
   (recs || []).forEach((r) => {
     const m = byId.get(r.agenda_item_id);
-    if (r.recording_url && r.recording_status === 'disponivel') out.push({ cat: 'enc', kind: 'video', title: `Gravação — ${m?.title || 'Encontro'}`, sub: `Encontro realizado em ${fmtDay(m?.item_date || r.created_at)}`, url: r.recording_url, at: m?.item_date });
-    if (r.transcript_url && r.transcript_status === 'disponivel') out.push({ cat: 'enc', kind: 'doc', title: `Transcrição — ${m?.title || 'Encontro'}`, sub: `Encontro realizado em ${fmtDay(m?.item_date || r.created_at)}`, url: r.transcript_url, at: m?.item_date });
+    if (r.recording_url && r.recording_status === 'disponivel') out.push({ cat: 'enc', kind: 'video', title: `Gravação — ${tt(m?.title) || 'Encontro'}`, sub: `Encontro realizado em ${fmtDay(m?.item_date || r.created_at)}`, url: r.recording_url, at: m?.item_date });
+    if (r.transcript_url && r.transcript_status === 'disponivel') out.push({ cat: 'enc', kind: 'doc', title: `Transcrição — ${tt(m?.title) || 'Encontro'}`, sub: `Encontro realizado em ${fmtDay(m?.item_date || r.created_at)}`, url: r.transcript_url, at: m?.item_date });
   });
   (arts || []).forEach((a) => {
     if (!isValidHttpUrl(a.web_view_link) || a.artifact_type === 'unknown') return;
     const m = byId.get(a.agenda_item_id);
     const video = a.artifact_type === 'recording';
-    out.push({ cat: 'enc', kind: video ? 'video' : 'doc', title: `${video ? 'Gravação' : 'Transcrição'} — ${m?.title || a.name}`, sub: m ? `Encontro realizado em ${fmtDay(m.item_date)}` : `Adicionado em ${fmtDay(a.drive_created_time || a.discovered_at)}`, url: a.web_view_link, at: m?.item_date || a.drive_created_time || a.discovered_at });
+    out.push({ cat: 'enc', kind: video ? 'video' : 'doc', title: `${video ? 'Gravação' : 'Transcrição'} — ${m ? tt(m.title) : 'Encontro'}`, sub: m ? `Encontro realizado em ${fmtDay(m.item_date)}` : `Adicionado em ${fmtDay(a.drive_created_time || a.discovered_at)}`, url: a.web_view_link, at: m?.item_date || a.drive_created_time || a.discovered_at });
   });
   // Entregáveis
   const sign = async (path) => { const { data } = await supabase.storage.from('client-shared-files').createSignedUrl(path, 3600); return data?.signedUrl || null; };
@@ -283,8 +284,8 @@ async function loadGenerated(meetings) {
     (data || []).forEach((d) => { if (d.signedUrl) signed[d.path] = d.signedUrl; });
   }
   meetings.forEach((m) => {
-    (Array.isArray(m.shared_links) ? m.shared_links : []).filter((l) => isValidHttpUrl(l.url)).forEach((l) => out.push({ cat: 'mat', kind: 'link', title: l.label || 'Link', sub: `Material de apoio · ${m.title}`, url: l.url, at: m.shared_updated_at || m.item_date }));
-    (m.shared_files || []).forEach((f) => { if (signed[f.path]) out.push({ cat: 'mat', kind: 'file', title: f.name || 'Arquivo', sub: `Material de apoio · ${m.title}`, url: signed[f.path], at: m.shared_updated_at || m.item_date }); });
+    (Array.isArray(m.shared_links) ? m.shared_links : []).filter((l) => isValidHttpUrl(l.url)).forEach((l) => out.push({ cat: 'mat', kind: 'link', title: l.label || 'Link', sub: `Material de apoio · ${tt(m.title)}`, url: l.url, at: m.shared_updated_at || m.item_date }));
+    (m.shared_files || []).forEach((f) => { if (signed[f.path]) out.push({ cat: 'mat', kind: 'file', title: f.name || 'Arquivo', sub: `Material de apoio · ${tt(m.title)}`, url: signed[f.path], at: m.shared_updated_at || m.item_date }); });
   });
   const seen = new Set();
   return out.filter((i) => (seen.has(i.url) ? false : seen.add(i.url))).sort((a, b) => new Date(b.at || 0) - new Date(a.at || 0));
@@ -324,6 +325,7 @@ async function renderJourneyHome({ state, nextMeeting, timeline, programDef }) {
     supabase.from('agenda_items').select('*').eq('related_student_id', clientId).order('item_date'),
   ]);
   const meetings = (meetingsRaw || []).filter((m) => m.status !== 'cancelled' && ['individual_meeting', 'class', 'checkpoint', 'group_meeting', 'online_event', 'photo_review'].includes(m.type));
+  tt = studentTitler(timeline.nodes);
   const generated = await loadGenerated(meetings);
   const months = MONTHS[contract?.duration] || programDef.duration_months || null;
   const start = contract?.signed_file_uploaded_at || contract?.created_at || null;
@@ -332,7 +334,7 @@ async function renderJourneyHome({ state, nextMeeting, timeline, programDef }) {
   const held = nodes.filter((n) => n.state === 'done').length;
   const pct = nodes.length ? Math.round((held / nodes.length) * 100) : 0;
   const curIdx = nodes.findIndex((n) => n.state === 'current');
-  const pend = (curIdx === -1 ? nodes : nodes.slice(0, curIdx + 1)).flatMap((n) => n.homework.filter((h) => !h.completed).map((h) => ({ ...h, enc: n.def.number, encName: n.def.name })));
+  const pend = (curIdx === -1 ? nodes : nodes.slice(0, curIdx + 1)).flatMap((n) => n.homework.filter((h) => !h.completed).map((h) => ({ ...h, enc: nodes.indexOf(n) + 1 })));
   const meetingFor = (num) => meetings.filter((m) => m.type === 'individual_meeting' && encounterNumber(m.title) === num).sort((a, b) => new Date(b.item_date) - new Date(a.item_date))[0] || null;
 
   content.innerHTML = `
@@ -351,7 +353,7 @@ async function renderJourneyHome({ state, nextMeeting, timeline, programDef }) {
     <section class="os-cstats">
       <div class="os-cstat">${ringHtml(pct)}<div class="min-w-0"><p class="os-cstat-h">Progresso da Jornada</p><p class="os-cstat-sub">${held} de ${nodes.length} encontros realizados</p><div class="os-bar"><i style="width:${pct}%"></i></div></div></div>
       <a href="encontros.html" class="os-cstat">${icon('calendar', 34)}<div class="min-w-0"><p class="os-cstat-sub">Próximo Encontro</p>${nextMeeting
-        ? `<p class="os-cstat-h">${esc(nextMeeting.title || 'Encontro agendado')}</p><p class="os-cstat-gold">${fmtDay(nextMeeting.item_date)} • ${fmtHour(nextMeeting.item_date)}${isValidHttpUrl(nextMeeting.online_link) ? ' • Online' : ''}</p>`
+        ? `<p class="os-cstat-h">${esc(tt(nextMeeting.title) || 'Encontro agendado')}</p><p class="os-cstat-gold">${fmtDay(nextMeeting.item_date)} • ${fmtHour(nextMeeting.item_date)}${isValidHttpUrl(nextMeeting.online_link) ? ' • Online' : ''}</p>`
         : '<p class="os-cstat-h">Ainda não agendado</p><p class="os-cstat-sub">A Nay avisa assim que marcar.</p>'}</div></a>
       <a href="#pendencias" class="os-cstat">${icon('bell', 32)}<div class="min-w-0"><p class="os-cstat-h">Suas Pendências</p><p class="os-cstat-sub">${pend.length ? `${pend.length} aç${pend.length === 1 ? 'ão' : 'ões'} em aberto` : 'Tudo em dia ✦'}</p></div>${icon('chevronRight', 20)}</a>
     </section>
@@ -363,8 +365,8 @@ async function renderJourneyHome({ state, nextMeeting, timeline, programDef }) {
           const m = meetingFor(n.def.number);
           const date = n.state === 'done' ? m?.item_date : m && m.status === 'upcoming' ? m.item_date : null;
           return `<a href="encontros.html" class="os-cnode os-cnode-${n.state}">
-            <span class="os-cnode-dot">${n.state === 'done' ? icon('check', 20) : `E${n.def.number}`}</span>
-            <span class="os-cnode-name">${esc(n.def.name)}</span>
+            <span class="os-cnode-dot">${n.state === 'done' ? icon('check', 20) : nodes.indexOf(n) + 1}</span>
+            <span class="os-cnode-name">Encontro ${nodes.indexOf(n) + 1}</span>
             ${date ? `<span class="os-cnode-date">${fmtDay(date)}</span>` : ''}
           </a>`;
         }).join('')}
@@ -385,7 +387,7 @@ async function renderJourneyHome({ state, nextMeeting, timeline, programDef }) {
       <h2 class="os-paper-title os-serif">Suas pendências</h2>
       <p class="os-paper-sub">Atividades para concluir antes do seu próximo encontro.</p>
       ${pend.length ? `<ul class="os-todo mt-3">${pend.map((h) => `
-        <li><span class="os-todo-box"></span><a href="${esc(h.route || '#')}" class="os-todo-text" style="text-decoration:none;">${esc(h.title)} <small>antes do E${h.enc} · ${esc(h.encName)}</small></a><a href="${esc(h.route || '#')}" class="os-paper-btn">${h.status === 'in_progress' || h.statusLabel === 'Em andamento' ? 'Continuar' : 'Começar'}</a></li>`).join('')}</ul>`
+        <li><span class="os-todo-box"></span><a href="${esc(h.route || '#')}" class="os-todo-text" style="text-decoration:none;">${esc(h.title)} <small>antes do Encontro ${h.enc}</small></a><a href="${esc(h.route || '#')}" class="os-paper-btn">${h.status === 'in_progress' || h.statusLabel === 'Em andamento' ? 'Continuar' : 'Começar'}</a></li>`).join('')}</ul>`
         : '<p class="os-paper-sub mt-3">Nenhuma pendência agora. É só comparecer ao próximo encontro! ✦</p>'}
     </section>
   `;

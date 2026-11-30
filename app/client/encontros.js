@@ -22,7 +22,7 @@ import { applicableEncounters } from '../shared/journey-skips.js';
 import { GUIDE_LABELS, ENSAIO_SLUG, e3Slugs, guideLabel, guideLinks } from '../shared/image-guides.js';
 import { loadProgramState } from '../shared/program-model.js';
 import {
-  loadStudentTimeline, studentTimelineHtml, wireStudentTimeline,
+  loadStudentTimeline, studentTimelineHtml, wireStudentTimeline, studentTitler,
 } from '../shared/encounter-journey.js';
 
 // Sua linha de encontros: shared with her home page (program.js) — see
@@ -31,6 +31,8 @@ async function loadStudentTrack(items) {
   const completedCount = items.filter((it) => it.type === 'individual_meeting' && it.status === 'completed').length;
   return loadStudentTimeline(clientId, __clientCtx.client, { completedCount });
 }
+// Student-facing title: "E3 — Imagem…" → "Encontro 2" in HER order.
+let tt = (t) => t;
 const studentTrackSection = (track, extras) => studentTimelineHtml(track, { extras });
 
 // Under each encounter of her timeline: the meeting itself (date, link,
@@ -155,7 +157,7 @@ function usageSummary(items, planned) {
       <div>
         <p class="text-xs text-white/30 mb-1">Encontros Individuais</p>
         <p class="text-2xl font-serif">${completed(encounters)} <span class="text-sm text-white/30">de ${total}</span></p>
-        ${toSchedule.length ? `<p class="text-xs mt-1" style="color:var(--muted);">A agendar: ${toSchedule.map((d) => `E${d.number} — ${d.name}`).join(' · ')}</p>` : ''}
+        ${toSchedule.length ? `<p class="text-xs mt-1" style="color:var(--muted);">Faltam agendar: ${toSchedule.length} encontro${toSchedule.length === 1 ? '' : 's'}</p>` : ''}
       </div>
       ${checkpoints.length ? `
         <div>
@@ -272,7 +274,7 @@ function latestCombinadosCard(items) {
   return card(`
     <div class="flex items-baseline justify-between gap-2 flex-wrap mb-1">
       <p class="text-xs uppercase" style="color:var(--gold);letter-spacing:.14em;">Combinados do último encontro</p>
-      <span class="text-xs" style="color:var(--muted);">${escText(it.title)} · ${formatDate(it.item_date)}</span>
+      <span class="text-xs" style="color:var(--muted);">${escText(tt(it.title))} · ${formatDate(it.item_date)}</span>
     </div>
     ${sharedNotesBlock(it, { bare: true })}
   `, 'mb-6');
@@ -285,7 +287,7 @@ function meetingCard(it, recordingByAgendaId, driveArtifacts) {
     <div class="flex items-start justify-between flex-wrap gap-2 mb-2">
       <div class="min-w-0">
         <p class="text-xs" style="color:var(--terracotta);">${AGENDA_TYPE_ICON[it.type] || ''} ${AGENDA_TYPE_LABEL[it.type] || it.type}</p>
-        <p class="text-lg font-serif mt-1 break-words">${it.title}</p>
+        <p class="text-lg font-serif mt-1 break-words">${escText(tt(it.title))}</p>
       </div>
       <span class="badge ${AGENDA_STATUS_BADGE[it.status] || 'badge-locked'} shrink-0">${AGENDA_STATUS_LABEL[it.status] || it.status}</span>
     </div>
@@ -427,7 +429,7 @@ async function renderEncounterRequestsCardReal() {
     <p class="text-sm mb-1" style="color:var(--gold);">Solicitações de Agendamento</p>
     <div class="divide-y mt-3" style="border-color:var(--line);">
       ${requests.map((r) => {
-        const label = `E${r.encounter_number} — ${r.encounterName}`;
+        const label = tt(`E${r.encounter_number}`);
         if (r.status === 'awaiting_nay_confirmation') {
           return `
             <div class="py-4">
@@ -509,14 +511,15 @@ async function render() {
   const ids = items.map((it) => it.id);
 
   const usesJourney = !!__clientCtx.client?.program_slug?.startsWith('persea');
-  const [{ data: recordingRows }, { data: driveArtifactsRaw }, { data: looseFiles }, encounterRequestsHtml, { data: encounterDefs }] = await Promise.all([
+  const [{ data: recordingRows }, { data: driveArtifactsRaw }, { data: looseFiles }, { data: encounterDefs }] = await Promise.all([
     ids.length ? supabase.from('meeting_recordings').select('*').in('agenda_item_id', ids) : Promise.resolve({ data: [] }),
     ids.length ? supabase.from('google_meet_drive_artifacts').select('*').in('agenda_item_id', ids) : Promise.resolve({ data: [] }),
     supabase.from('google_meet_drive_artifacts').select('*').eq('client_id', clientId).is('agenda_item_id', null).order('discovered_at', { ascending: false }),
-    renderEncounterRequestsCardReal(),
     usesJourney ? supabase.from('encounter_defs').select('number, name, phase, premium_only').order('number') : Promise.resolve({ data: [] }),
   ]);
   const track = await loadStudentTrack(items);
+  if (track) tt = studentTitler(track.nodes);
+  const encounterRequestsHtml = await renderEncounterRequestsCardReal();
   const planned = applicableEncounters(encounterDefs || [], __clientCtx.client);
   const recordingByAgendaId = new Map((recordingRows || []).map((r) => [r.agenda_item_id, r]));
   encounterMaterials = await loadEncounterMaterials(supabase, clientId);
