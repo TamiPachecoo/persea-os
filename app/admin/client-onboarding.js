@@ -2361,9 +2361,7 @@ function encontrosTabHtml(encontros, imageProject = null) {
     <p class="text-xs text-white/30 mb-1">Envie quando quiser; só aparece no app depois que ${isAssistant ? 'a Nay liberar' : 'você liberar ("Liberar no app" / "Aprovar e Entregar")'}.</p>
     ${[...new Set([...Object.keys(ENCOUNTER_MATERIALS).map(Number), 3])].sort((a, b) => a - b).map((n) => (n === 3 ? e3MaterialsHtml(imageProject) : materialSlotHtml(n, materials) + (n === 4 ? ensaioMaterialsHtml(imageProject) : ''))).join('')}
   `, 'mb-6');
-  return `
-    ${materialsCard}
-    ${card(`
+  const recordingsCard = card(`
       <p class="text-sm text-white/50 mb-1">Gravações</p>
       <form id="rec-folder-form" class="rounded mb-4" style="padding:12px 14px;border:1px solid var(--line);background:rgba(255,255,255,.03);">
         <p class="text-xs uppercase mb-1" style="color:var(--gold);letter-spacing:.14em;">Pasta do Drive deste cliente</p>
@@ -2376,31 +2374,77 @@ function encontrosTabHtml(encontros, imageProject = null) {
       </form>
       <p class="text-xs text-white/30 mb-3">Gravações vinculadas a este cadastro. Todas já aparecem na página Encontros do app. Arquivar em um encontro já realizado é opcional.</p>
       ${unassigned.length ? unassigned.map((a) => encontroFileRow(a, pastMeetings)).join('') : '<p class="text-xs text-white/20">Nenhuma gravação avulsa. Vincule novas em Agenda → Gravações.</p>'}
-    `, 'mb-6')}
-    ${meetings.length ? meetings.map((m) => {
+    `, 'mb-6');
+  // Each meeting is a dropdown: date, status and what it has at a glance.
+  const meetingsHtml = meetings.length ? meetings.map((m) => {
       const files = artifacts.filter((a) => a.agenda_item_id === m.id);
       const isPast = isPastMeeting(m);
-      return card(`
-        <div class="flex items-start justify-between flex-wrap gap-2 mb-2">
-          <div class="min-w-0">
-            <p class="font-serif text-lg break-words">${m.title}</p>
-            <p class="text-xs text-white/40 mt-0.5">${formatDateTime(m.item_date)}${isValidHttpUrl(m.online_link) ? ` · <a ${externalLinkAttrs(m.online_link)} class="btn-text" style="display:inline;">Meet ↗</a>` : ''}</p>
-          </div>
-          <div class="flex items-center gap-2">
-            <span class="badge ${ENC_STATUS_BADGE[m.status] || 'badge-locked'}">${ENC_STATUS_LABEL[m.status] || m.status}</span>
-            ${!isAssistant ? `<a href="agenda.html?item=${m.id}" class="btn-text">Editar</a>` : ''}
-          </div>
+      const hasNotes = !!(m.shared_notes || (m.shared_links || []).length || (m.shared_files || []).length);
+      const flags = [hasNotes ? '✦ combinados' : '', files.length ? `🎥 ${files.length} arquivo${files.length === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ');
+      return osFold(`meeting:${m.id}`, `<span class="font-serif">${escHtml(m.title)}</span>`,
+        `<span class="os-fold-sub">${formatDateTime(m.item_date)}${flags ? ` · ${flags}` : ''}</span><span class="badge ${ENC_STATUS_BADGE[m.status] || 'badge-locked'}">${ENC_STATUS_LABEL[m.status] || m.status}</span>`, `
+        <div class="flex items-center justify-between flex-wrap gap-2 mb-2">
+          <p class="text-xs text-white/40">${formatDateTime(m.item_date)}${isValidHttpUrl(m.online_link) ? ` · <a ${externalLinkAttrs(m.online_link)} class="btn-text" style="display:inline;">Meet ↗</a>` : ''}</p>
+          ${!isAssistant ? `<a href="agenda.html?item=${m.id}" class="btn-text">Editar na agenda</a>` : ''}
         </div>
         ${m.status === 'upcoming' && new Date(m.item_date) > new Date() ? `<button type="button" class="btn-text" style="font-size:12px;" data-notify-meeting="${m.id}">Avisar pelo WhatsApp →</button>` : ''}
         ${nextEncounterHtml(m, encontros)}
         ${sharedNotesHtml(m, fileUrls)}
         <div class="pt-3 mt-2" style="border-top:1px solid var(--line);">
           ${files.length ? files.map((a) => encontroFileRow(a)).join('') : isPast ? sessionPickerHtml(m.id, sessions) : '<p class="text-xs text-white/20">Encontro ainda não realizado.</p>'}
-        </div>
-      `, 'mb-4');
-    }).join('') : card('<p class="text-sm" style="color:var(--muted);">Nenhum encontro agendado ainda.</p>', 'mb-6')}
+        </div>`);
+    }).join('') : card('<p class="text-sm" style="color:var(--muted);">Nenhum encontro agendado ainda.</p>', 'mb-6');
+  return `
+    <h3 class="os-tab-h">Encontros e combinados</h3>
+    ${meetingsHtml}
+    <h3 class="os-tab-h">Materiais e gravações</h3>
+    ${materialsCard}
+    ${recordingsCard}
   `;
 }
+
+// --- Dropdown sections (Nov 2026): every block of the staff tabs folds,
+// and stays open/closed across re-renders (saving a form re-renders).
+const foldOpen = new Map(); // key -> boolean
+function osFold(key, title, meta, inner, { open = false } = {}) {
+  const isOpen = foldOpen.has(key) ? foldOpen.get(key) : open;
+  return `<details class="os-fold card mb-3" data-fold-key="${escHtml(key)}" ${isOpen ? 'open' : ''}>
+    <summary><span class="os-fold-title">${title}</span><span class="os-fold-meta">${meta || ''}</span></summary>
+    <div class="os-fold-body">${inner}</div>
+  </details>`;
+}
+// Turns the plain cards of a tab into dropdowns: the card's title becomes
+// the summary (its first badge alongside), the rest the body.
+function foldCards(root, tab) {
+  if (!root) return;
+  let i = 0;
+  [...root.children].forEach((el) => {
+    if (!el.classList.contains('card') || el.classList.contains('os-fold')) return;
+    const title = el.querySelector(':scope > p.text-sm.text-white\\/50, :scope > div > p.text-sm.text-white\\/50, :scope > div > div > p.text-sm.text-white\\/50');
+    if (!title || !title.textContent.trim()) return;
+    const key = `${tab}:${title.textContent.trim()}`;
+    const open = foldOpen.has(key) ? foldOpen.get(key) : (i === 0 && tab !== 'encontros');
+    i += 1;
+    const d = document.createElement('details');
+    d.className = `os-fold ${el.className}`;
+    d.dataset.foldKey = key;
+    if (open) d.open = true;
+    const sum = document.createElement('summary');
+    const badges = el.querySelectorAll('.badge');
+    const badge = badges.length === 1 ? badges[0] : null;
+    sum.innerHTML = `<span class="os-fold-title">${escHtml(title.textContent.trim())}</span><span class="os-fold-meta">${badge ? badge.outerHTML : ''}</span>`;
+    title.remove();
+    const body = document.createElement('div');
+    body.className = 'os-fold-body';
+    while (el.firstChild) body.appendChild(el.firstChild);
+    d.append(sum, body);
+    el.replaceWith(d);
+  });
+}
+document.addEventListener('toggle', (e) => {
+  const d = e.target;
+  if (d?.dataset?.foldKey) foldOpen.set(d.dataset.foldKey, d.open);
+}, true);
 
 // The Kit Digital is delivered as a link (Canva, Drive…), not a file: the
 // link goes in file_url, which is what the student opens (see
@@ -3133,7 +3177,7 @@ async function render() {
       <div id="client-team-tasks"></div>
       ${journey?.length ? '' : programSummaryHtml}
     `,
-    encontros: encontros ? `${osEncounterPlanHtml(client, encRefs, encPlan, journey)}${journeyControlCard(client, state)}${encontrosTabHtml(encontros, imageProject)}` : '',
+    encontros: encontros ? `${osEncounterPlanHtml(client, encRefs, encPlan, journey)}${encontrosTabHtml(encontros, imageProject)}${journeyControlCard(client, state)}` : '',
     questionarios: questionnairesTabHtml({ extraction, archetypeState, surveyState, valueAssessment }),
     mensagens: messagesData ? messagesTabHtml({ client, partyInfo, finState }, messagesData) : '',
     financeiro: `
@@ -3209,6 +3253,7 @@ async function render() {
 
     ${dangerZoneCard()}
   `;
+  if (!['jornada', 'mensagens'].includes(activeTab)) foldCards(content.querySelector('#tab-content'), activeTab);
 
   content.querySelector('#journey-control')?.addEventListener('submit', async (e) => {
     e.preventDefault();

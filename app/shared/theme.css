@@ -1322,3 +1322,17 @@ body.os-staff .card .rounded{ border-radius:14px; }
 body.os-staff .card form.rounded, body.os-staff .card [data-shared-form]{ border-radius:16px; }
 body.os-staff .card .field{ background:rgba(255,236,210,.04); }
 body.os-staff .os-main .text-3xl.font-serif{ font-size:clamp(28px, 3vw, 38px); }
+/* Staff tabs — dropdown sections */
+.os-tab-h{ font-size:13px; letter-spacing:.14em; text-transform:uppercase; color:var(--os-muted); margin:26px 0 10px; }
+body.os-staff .os-fold{ padding:0; height:auto; overflow:visible; }
+.os-fold > summary{ list-style:none; cursor:pointer; display:flex; align-items:center; gap:14px; padding:18px 22px; }
+.os-fold > summary::-webkit-details-marker{ display:none; }
+.os-fold > summary::before{ content:''; flex:none; width:9px; height:9px; border-right:1.8px solid var(--os-gold); border-bottom:1.8px solid var(--os-gold); transform:rotate(-45deg); transition:transform .18s; margin-right:2px; }
+.os-fold[open] > summary::before{ transform:rotate(45deg); }
+.os-fold-title{ flex:1; min-width:0; font-size:16.5px; font-weight:600; color:var(--os-text); }
+.os-fold-title .font-serif{ font-weight:500; font-size:17.5px; }
+.os-fold-meta{ display:flex; align-items:center; gap:10px; flex:none; flex-wrap:wrap; justify-content:flex-end; }
+.os-fold-sub{ font-size:12.5px; color:var(--os-muted); }
+.os-fold-body{ padding:0 22px 20px 45px; }
+.os-fold:not([open]):hover{ border-color:rgba(232,195,139,.3); }
+@media (max-width:760px){ .os-fold > summary{ flex-wrap:wrap; padding:16px; } .os-fold-meta{ width:100%; justify-content:flex-start; padding-left:25px; } .os-fold-body{ padding:0 16px 16px; } }
