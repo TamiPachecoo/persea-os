@@ -1976,7 +1976,7 @@ function e3MaterialsHtml(imageProject) {
         <p class="text-xs uppercase" style="color:var(--gold);letter-spacing:.14em;">E3 · Projeto de Imagem</p>
         <span class="text-xs text-white/30">conduzido pela assistente</span>
       </div>
-      <p class="text-xs text-white/40 mb-1">${isAssistant ? 'Envie aqui o que você preparou (arquivo, link ou Canva). A Nay aprova e entrega no app.' : 'Materiais que a assistente prepara para o E3. Aprove para entregar no app.'}</p>
+      <p class="text-xs text-white/40 mb-1">${isAssistant ? 'Envie aqui o que você preparou (arquivo, link ou Canva) e toque em “Entregar para a aluna” quando estiver pronto.' : 'Materiais que a assistente prepara e entrega no E3.'}</p>
       ${e3Items(imageProject).map((d) => imageDeliverableRow({ key: d.slug, label: d.label, row: imageProject.guideBySlug[d.slug], isKit: false })).join('') || '<p class="text-xs text-white/30 py-2">Nenhum material escolhido para o E3.</p>'}
       ${!isAssistant ? '<button type="button" data-e3-choose class="btn-text mt-2" style="font-size:12px;">✎ Escolher o que entra no E3</button>' : ''}
     </div>`;
@@ -2221,6 +2221,38 @@ const ENC_MEETING_TYPES = ['class', 'individual_meeting', 'checkpoint', 'group_m
 const ENC_STATUS_LABEL = { upcoming: 'Agendado', completed: 'Realizado', rescheduled: 'Remarcado', cancelled: 'Cancelado' };
 const ENC_STATUS_BADGE = { upcoming: 'badge-progress', completed: 'badge-completed', rescheduled: 'badge-locked', cancelled: 'badge-locked' };
 const ENC_FILE_LABEL = { recording: '🎥 Gravação', transcript: '📝 Transcrição', unknown: '📁 Pasta da sessão' };
+
+// Combinados do E3 on Entregáveis (Dez 2026): the assistant leads the E3
+// and prepares its materials here, so the E3 meeting's combinados (notes,
+// links, files — same agenda_items fields and form as in Encontros) sit
+// next to them. RLS already lets the assistant write E3 meetings
+// (agenda_items_assistant_led_update).
+async function loadE3Meetings() {
+  const { data } = await supabase.from('agenda_items').select('id, title, type, status, item_date, online_link, assigned_to, shared_notes, shared_links, shared_files, shared_updated_at')
+    .eq('related_student_id', clientId).in('type', ENC_MEETING_TYPES).neq('status', 'cancelled').order('item_date', { ascending: false });
+  const meetings = (data || []).filter((m) => encounterNumber(m.title) === 3);
+  const paths = meetings.flatMap((m) => (m.shared_files || []).map((f) => f.path));
+  const fileUrls = {};
+  if (paths.length) {
+    const { data: signed } = await supabase.storage.from(SHARED_BUCKET).createSignedUrls(paths, 3600);
+    (signed || []).forEach((d) => { if (d.signedUrl) fileUrls[d.path] = d.signedUrl; });
+  }
+  return { meetings, fileUrls, encounterDefs: [], materials: {} };
+}
+function e3CombinadosCard(e3) {
+  if (!e3) return '';
+  return card(`
+    <p class="text-sm text-white/50 mb-1">Combinados do E3</p>
+    <p class="text-xs mb-3" style="color:var(--muted);">O que vocês combinaram no E3, links e arquivos. Aparece para a aluna na página Encontros do app, dentro deste encontro.</p>
+    ${e3.meetings.length ? e3.meetings.map((m) => `
+      <div class="mb-4">
+        <p class="text-sm"><b>${escHtml(m.title)}</b> <span class="text-xs" style="color:var(--muted);">· ${formatDateTime(m.item_date)} · ${ENC_STATUS_LABEL[m.status] || m.status}</span></p>
+        ${sharedNotesHtml(m, e3.fileUrls)}
+      </div>`).join('')
+      : `<p class="text-sm mb-3" style="color:var(--muted);">O E3 ainda não foi agendado. Os combinados ficam no encontro: agende o E3 para registrá-los.</p>
+         <button type="button" class="btn-primary" data-e3-schedule style="padding:8px 16px;font-size:12.5px;">Agendar o E3</button>`}
+  `, 'mb-6');
+}
 
 async function loadEncontros() {
   const [{ data: meetings }, { artifacts: mine }, { artifacts: unlinked }] = await Promise.all([
@@ -3463,6 +3495,7 @@ async function render() {
   const extraction = activeTab === 'questionarios' ? await loadExtraction() : null;
   const messagesData = activeTab === 'mensagens' ? await loadMessagesData() : null;
   const studentUploads = activeTab === 'projeto-imagem' ? await loadStudentUploads() : null;
+  const e3Meetings = activeTab === 'projeto-imagem' ? await loadE3Meetings() : null;
 
   const status = deriveClientStatus({
     accessStatus: client.access_status,
@@ -3542,7 +3575,7 @@ async function render() {
     // brand-direction context she's building, not gated to admin-only at
     // the top of the page anymore.
     'direcao-marca': `${profileSummaryCard(client, internalProfile)}${brandDirectionCard(brandState)}`,
-    'projeto-imagem': `${studentUploadsCard(studentUploads, escHtml(client.full_name.split(' ')[0]))}${imageProjectCard(imageProject)}`,
+    'projeto-imagem': `${studentUploadsCard(studentUploads, escHtml(client.full_name.split(' ')[0]))}${e3CombinadosCard(e3Meetings)}${imageProjectCard(imageProject)}`,
     // Merged per explicit feedback — Precificação (business survey) and
     // Valor (admin-only) are the same commercial-context conversation with
     // the client, so they live together instead of competing for a tab
@@ -3580,6 +3613,13 @@ async function render() {
   });
   content.querySelector('[data-os-back]')?.addEventListener('click', goBack);
   wireStudentUploads(content, studentUploads, client.full_name.split(' ')[0]);
+  if (e3Meetings) {
+    wireEncontrosTab(e3Meetings); // same combinados form/handlers as in Encontros
+    content.querySelector('[data-e3-schedule]')?.addEventListener('click', () => {
+      const d = (journey || []).find((x) => x.number === 3) || encRefs.defByNumber.get(3);
+      if (d) openScheduleNextModal(d);
+    });
+  }
   content.querySelectorAll('[data-tab]').forEach((btn) => {
     btn.addEventListener('click', () => goTab(btn.dataset.tab));
   });
