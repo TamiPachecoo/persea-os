@@ -18,6 +18,7 @@ import { renderShell, card, formatDate, isProductionEnvironment } from '../share
 import { requireProfile } from '../shared/supabase-auth.js';
 import { supabase } from '../shared/supabase-client.js';
 import { computeTeamNextStep } from '../shared/team-action-model.js';
+import { isTechProfile, engagementPanelFor } from '../shared/engagement-panel.js';
 
 const assistantProfile = await requireProfile('assistant');
 if (!assistantProfile) throw new Error('not authorized');
@@ -68,6 +69,8 @@ function productionClientRow(c) {
 
 async function renderProductionClientes() {
   const clients = await loadRealActiveClients();
+  // Tech view only (Tami): who is actually using the platform.
+  const engagement = isTechProfile(assistantProfile) && clients.length ? await engagementPanelFor(clients) : '';
   content.innerHTML = `
     <div class="mb-8">
       <p class="text-white/40 text-sm mb-1">Clientes</p>
@@ -75,6 +78,7 @@ async function renderProductionClientes() {
       <p class="text-sm text-white/40 mt-2 max-w-2xl">Cadastros com acesso ativo ao Persea OS. Na linha dos encontros, toque em um encontro para ver quem está nele, mover alguém de encontro ou editar o encontro (os conduzidos pela assistente, como o E3). Clique em um nome para abrir o workspace.</p>
     </div>
     ${card(`<p class="text-sm text-white/50">${clients.length} cadastro${clients.length === 1 ? '' : 's'} com acesso ativo</p>`, 'mb-6')}
+    ${engagement}
     ${clients.length
       ? card(`<div class="divide-y" style="border-color:var(--line);">${clients.map(productionClientRow).join('')}</div>`)
       : card('<p class="text-sm" style="color:var(--muted);">Nenhum cadastro ativo no momento — assim que um acesso for criado em Cadastros, ele aparece aqui.</p>')}
