@@ -1840,6 +1840,97 @@ async function loadImageProject() {
   return { guideBySlug: Object.fromEntries(signedGuides.map((g) => [g.slug, g])), kit: await sign(kit) || null, plan: plan || null };
 }
 
+// --- What the student sent (Dez 2026) -----------------------------------
+// Her photos (Entregáveis page in her app → images + client-uploads) and
+// files attached to her activities (homework_submissions), all in one place
+// at the top of Entregáveis, so the assistant can prepare the E3 and take
+// them to Canva: open each one, download one or all (.zip).
+async function loadStudentUploads() {
+  const [{ data: imgs }, { data: tasks }] = await Promise.all([
+    supabase.from('images').select('id, file_name, file_url, uploaded_at').eq('client_id', clientId).order('uploaded_at', { ascending: false }),
+    supabase.from('homework_tasks').select('id, title').eq('client_id', clientId),
+  ]);
+  const taskTitle = new Map((tasks || []).map((t) => [t.id, t.title]));
+  const { data: subs } = taskTitle.size
+    ? await supabase.from('homework_submissions').select('id, homework_task_id, kind, file_name, file_url, uploaded_at').in('homework_task_id', [...taskTitle.keys()]).order('uploaded_at', { ascending: false })
+    : { data: [] };
+  const files = (subs || []).filter((x) => x.file_url);
+  const paths = [...(imgs || []).map((i) => i.file_url), ...files.filter((f) => !isValidHttpUrl(f.file_url)).map((f) => f.file_url)].filter(Boolean);
+  const { data: signed } = paths.length ? await supabase.storage.from('client-uploads').createSignedUrls(paths, 3600) : { data: [] };
+  const urlByPath = new Map((signed || []).map((x) => [x.path, x.signedUrl]));
+  return {
+    photos: (imgs || []).map((i) => ({ ...i, url: urlByPath.get(i.file_url) || null })),
+    files: files.map((f) => ({ ...f, task: taskTitle.get(f.homework_task_id) || 'Atividade', url: isValidHttpUrl(f.file_url) ? f.file_url : urlByPath.get(f.file_url) || null })),
+  };
+}
+const isImageName = (n) => /\.(jpe?g|png|webp|heic|heif|gif)$/i.test(n || '');
+function studentUploadsCard(up, firstName) {
+  if (!up) return '';
+  const photos = up.photos;
+  const grid = photos.length ? `
+    <div class="os-up-grid">${photos.map((ph) => `
+      <figure class="os-up-item">
+        ${ph.url ? `<a href="${escHtml(ph.url)}" target="_blank" rel="noopener" title="Abrir ${escHtml(ph.file_name)}"><img src="${escHtml(ph.url)}" alt="${escHtml(ph.file_name)}" loading="lazy" /></a>` : '<div class="os-up-missing">sem arquivo</div>'}
+        <figcaption><span title="${escHtml(ph.file_name)}">${escHtml(ph.file_name)}</span>
+          ${ph.url ? `<button type="button" class="os-up-dl" data-up-download="${escHtml(ph.file_url)}" data-up-name="${escHtml(ph.file_name)}" title="Baixar">${icon('download', 15)}</button>` : ''}</figcaption>
+      </figure>`).join('')}</div>`
+    : `<p class="text-sm" style="color:var(--muted);">${firstName} ainda não enviou fotos pelo app.</p>`;
+  const files = up.files.length ? `
+    <p class="os-section-label" style="margin-top:22px;">Arquivos das atividades</p>
+    <div class="space-y-1">${up.files.map((f) => `
+      <div class="flex items-center justify-between gap-2 flex-wrap py-1.5" style="border-bottom:1px solid var(--line);">
+        <span class="text-sm min-w-0">${escHtml(f.file_name || 'Arquivo')} <span class="text-xs" style="color:var(--muted);">· ${escHtml(f.task)} · ${formatDate(f.uploaded_at)}</span></span>
+        ${f.url ? `<a href="${escHtml(f.url)}" target="_blank" rel="noopener" class="btn-text">Abrir ↗</a>` : ''}
+      </div>`).join('')}</div>` : '';
+  return card(`
+    <div class="flex items-start justify-between gap-3 flex-wrap mb-4">
+      <div>
+        <p class="text-sm text-white/50 mb-1">Fotos e arquivos enviados por ${firstName}</p>
+        <p class="text-xs" style="color:var(--muted);">${photos.length} foto${photos.length === 1 ? '' : 's'}${photos[0] ? ` · última enviada em ${formatDateTime(photos[0].uploaded_at)}` : ''}. Toque numa foto para abrir em tamanho real.</p>
+      </div>
+      <div class="flex gap-2 flex-wrap">
+        ${photos.some((p) => p.url) ? `<button type="button" class="btn-primary" data-up-zip style="padding:8px 16px;font-size:12.5px;display:inline-flex;align-items:center;gap:6px;">${icon('download', 15)} Baixar todas (.zip)</button>` : ''}
+        <a href="https://www.canva.com/" target="_blank" rel="noopener" class="btn-ghost" style="padding:8px 16px;font-size:12.5px;">Abrir o Canva ↗</a>
+      </div>
+    </div>
+    ${grid}
+    ${photos.length ? `<div class="os-up-canva">
+      <p class="text-sm" style="font-weight:500;">Para editar no Canva</p>
+      <p class="text-xs" style="color:var(--muted);">1. Toque em <b>Baixar todas</b> e abra o .zip. 2. Em <b>Abrir o Canva</b>, entre com a sua conta, abra o design e vá em <b>Uploads → Enviar arquivos</b> (ou arraste as fotos para lá). 3. Quando o material estiver pronto, cole o link do Canva na entrega abaixo (Editar → link do Canva).</p>
+    </div>` : ''}
+    ${files}
+  `, 'mb-6');
+}
+function wireStudentUploads(root, up, firstName) {
+  if (!up) return;
+  root.querySelectorAll('[data-up-download]').forEach((b) => b.addEventListener('click', async () => {
+    const { data } = await supabase.storage.from('client-uploads').createSignedUrl(b.dataset.upDownload, 600, { download: b.dataset.upName || true });
+    if (data?.signedUrl) { const a = document.createElement('a'); a.href = data.signedUrl; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove(); }
+  }));
+  root.querySelector('[data-up-zip]')?.addEventListener('click', async (e) => {
+    const btn = e.currentTarget; const label = btn.innerHTML;
+    btn.disabled = true; btn.textContent = 'Preparando…';
+    try {
+      if (!window.JSZip) await new Promise((ok, ko) => { const sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js'; sc.onload = ok; sc.onerror = ko; document.head.appendChild(sc); });
+      const zip = new window.JSZip(); const used = new Set();
+      let n = 0;
+      for (const ph of up.photos.filter((p) => p.url)) {
+        const res = await fetch(ph.url); if (!res.ok) continue;
+        let name = ph.file_name || `foto-${n + 1}.jpg`; let k = 2;
+        while (used.has(name)) name = name.replace(/(\.[^.]+)?$/, `-${k++}$1`);
+        used.add(name); zip.file(name, await res.blob()); n++;
+        btn.textContent = `Baixando ${n}/${up.photos.length}…`;
+      }
+      const blob = await zip.generateAsync({ type: 'blob' });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+      a.download = `fotos-${(currentClient.full_name || 'aluna').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/gi, '-').toLowerCase()}.zip`;
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      toast(`${n} foto${n === 1 ? '' : 's'} baixada${n === 1 ? '' : 's'}.`);
+    } catch (err) { toast(`Não foi possível baixar: ${err.message || err}`, { tone: 'error' }); }
+    btn.disabled = false; btn.innerHTML = label;
+  });
+}
+
 function deliverableStatus(row) {
   if (row?.delivered_at) return { label: 'Entregue', cls: 'badge-completed' };
   if (row?.file_url || row?.canva_url || row?.file_path || row?.pinterest_url) return { label: 'Aguardando aprovação', cls: 'badge-progress' };
@@ -3361,6 +3452,7 @@ async function render() {
   jornadaMaterials = activeTab === 'jornada' ? headerMaterials : null;
   const extraction = activeTab === 'questionarios' ? await loadExtraction() : null;
   const messagesData = activeTab === 'mensagens' ? await loadMessagesData() : null;
+  const studentUploads = activeTab === 'projeto-imagem' ? await loadStudentUploads() : null;
 
   const status = deriveClientStatus({
     accessStatus: client.access_status,
@@ -3402,7 +3494,10 @@ async function render() {
           </div>
           ${!contract
             ? `<button id="prepare-contract" class="btn-primary" style="padding:9px 18px;font-size:12.5px;">Preparar contrato</button>`
-            : `<a href="contract.html?client_id=${clientId}" class="btn-ghost">${['signed', 'completed'].includes(contract.status) ? 'Ver contrato' : 'Acompanhar contrato'}</a>`}
+            : `<div class="flex gap-2 flex-wrap">
+                ${contract.autentique_document_id && !client.is_demo ? `<a href="https://painel.autentique.com.br/documentos/${encodeURIComponent(contract.autentique_document_id)}" target="_blank" rel="noopener" class="btn-ghost">Abrir na Autentique ↗</a>` : ''}
+                <a href="contract.html?client_id=${clientId}" class="btn-ghost">${['signed', 'completed'].includes(contract.status) ? 'Ver contrato' : 'Acompanhar contrato'}</a>
+              </div>`}
         </div>
       `, 'mb-6')}
       ${status.nextAction === 'send_invite' ? card(`
@@ -3437,7 +3532,7 @@ async function render() {
     // brand-direction context she's building, not gated to admin-only at
     // the top of the page anymore.
     'direcao-marca': `${profileSummaryCard(client, internalProfile)}${brandDirectionCard(brandState)}`,
-    'projeto-imagem': imageProjectCard(imageProject),
+    'projeto-imagem': `${studentUploadsCard(studentUploads, escHtml(client.full_name.split(' ')[0]))}${imageProjectCard(imageProject)}`,
     // Merged per explicit feedback — Precificação (business survey) and
     // Valor (admin-only) are the same commercial-context conversation with
     // the client, so they live together instead of competing for a tab
@@ -3474,6 +3569,7 @@ async function render() {
     render();
   });
   content.querySelector('[data-os-back]')?.addEventListener('click', goBack);
+  wireStudentUploads(content, studentUploads, client.full_name.split(' ')[0]);
   content.querySelectorAll('[data-tab]').forEach((btn) => {
     btn.addEventListener('click', () => goTab(btn.dataset.tab));
   });

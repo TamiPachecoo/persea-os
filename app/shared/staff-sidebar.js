@@ -27,7 +27,8 @@ let clientsCache = null;
 async function loadClients() {
   if (!clientsCache) {
     clientsCache = supabase.from('clients').select('id, full_name, program_slug, tier, status, photo_url, is_demo, access_status')
-      .order('full_name').then(({ data }) => (data || []).filter((c) => !c.is_demo && c.status !== 'archived'));
+      .order('full_name').then(({ data }) => (data || []).filter((c) => !c.is_demo && c.status !== 'archived')
+        .sort((a, b) => String(a.full_name || '').localeCompare(String(b.full_name || ''), 'pt-BR', { sensitivity: 'base' })));
   }
   return clientsCache;
 }

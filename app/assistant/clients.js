@@ -30,7 +30,8 @@ async function loadRealActiveClients() {
     .select('*')
     .eq('is_demo', false).eq('access_status', 'created')
     .order('full_name', { ascending: true });
-  const rows = clients || [];
+  // A–Z by name, accents/case ignored (same order as Nay's list).
+  const rows = (clients || []).sort((a, b) => String(a.full_name || '').localeCompare(String(b.full_name || ''), 'pt-BR', { sensitivity: 'base' }));
   const ids = rows.map((c) => c.id);
   // One bulk query for the whole visible list rather than N+1 — same
   // pattern loadRealStatuses uses in leads.js.

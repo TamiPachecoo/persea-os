@@ -534,7 +534,13 @@ async function render() {
       <button id="download" class="btn-ghost">Baixar Contrato (PDF)</button>
     </div>
   `, 'mb-6') + card(`
-    <p class="text-sm text-white/50 mb-3">Assinatura via Autentique${isDemo ? ' <span style="color:var(--terracotta);">— Demonstração</span>' : ''}</p>
+    <div class="flex items-center justify-between gap-2 flex-wrap mb-3">
+      <p class="text-sm text-white/50">Assinatura via Autentique${isDemo ? ' <span style="color:var(--terracotta);">— Demonstração</span>' : ''}</p>
+      <div class="flex gap-2 flex-wrap">
+        ${sentViaAutentique && !isDemo ? `<a href="https://painel.autentique.com.br/documentos/${encodeURIComponent(contract.autentique_document_id)}" target="_blank" rel="noopener" class="btn-primary" style="padding:7px 14px;font-size:12px;">Abrir este contrato na Autentique ↗</a>` : ''}
+        <a href="https://painel.autentique.com.br/" target="_blank" rel="noopener" class="btn-ghost" style="padding:7px 14px;font-size:12px;">Abrir a Autentique ↗</a>
+      </div>
+    </div>
     ${isDemo ? `<p class="text-xs mb-3" style="color:var(--terracotta);">⚠ Cliente de demonstração — os botões abaixo simulam o fluxo. Nenhuma chamada real é feita à Autentique, nenhum documento é enviado, nenhuma cota é usada.</p>` : ''}
     ${sentViaAutentique
       ? `<p class="text-xs text-white/30 mb-3">Enviado em ${new Date(contract.sent_for_signature_at).toLocaleString('pt-BR')} — documento Autentique: ${contract.autentique_document_id}</p>
