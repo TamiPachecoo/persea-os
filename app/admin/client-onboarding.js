@@ -2977,7 +2977,7 @@ function messagesTabHtml(ctx, data) {
       <div class="flex items-center gap-2 flex-wrap mt-3">
         ${phone ? '<button type="button" data-msg-send="whatsapp" class="btn-primary" style="padding:8px 16px;font-size:12px;">Enviar no WhatsApp</button>' : '<span class="text-xs" style="color:var(--terracotta);">Sem WhatsApp no cadastro.</span>'}
         ${client.email ? '<button type="button" data-msg-send="email" class="btn-ghost" style="padding:8px 16px;font-size:12px;">Enviar por e-mail</button>' : ''}
-        <button type="button" data-msg-send="copy" class="btn-text">Copiar</button>
+        <button type="button" data-msg-send="copy" class="btn-ghost" style="padding:8px 16px;font-size:12px;display:inline-flex;align-items:center;gap:6px;">${icon('clipboard', 15)} Copiar mensagem</button>
         <button type="button" data-edit-signature class="btn-text" style="color:var(--muted);">✍️ Minha assinatura</button>
         ${msgState.draft !== null ? '<button type="button" data-msg-reset class="btn-text">Restaurar texto original</button>' : ''}
       </div>
@@ -2992,6 +2992,7 @@ function messagesTabHtml(ctx, data) {
             <span class="text-xs text-white/30">${escHtml(m.sent_by_name || '')} · ${formatDateTime(m.created_at)}</span>
           </summary>
           <p class="text-xs text-white/50 mt-2" style="white-space:pre-line;">${escHtml(m.body)}</p>
+          <button type="button" class="btn-text mt-2" data-copy-sent="${escHtml(m.id)}" style="display:inline-flex;align-items:center;gap:6px;">${icon('clipboard', 14)} Copiar</button>
         </details>`).join('') : '<p class="text-xs text-white/30">Nenhuma mensagem registrada ainda.</p>'}
     `, 'mb-6')}
   `;
@@ -3003,6 +3004,11 @@ function wireMessagesTab(ctx) {
   content.querySelector('[data-msg-meeting]')?.addEventListener('change', (e) => { msgState = { ...msgState, meetingId: e.target.value, draft: null }; render(); });
   content.querySelector('[data-msg-line]')?.addEventListener('change', (e) => { msgState = { ...msgState, lineId: e.target.value, draft: null }; render(); });
   content.querySelector('[data-msg-reset]')?.addEventListener('click', () => { msgState = { ...msgState, draft: null }; render(); });
+  content.querySelectorAll('[data-copy-sent]').forEach((b) => b.addEventListener('click', async () => {
+    const m = ctx.log?.find((x) => String(x.id) === b.dataset.copySent);
+    if (!m) return;
+    try { await navigator.clipboard.writeText(m.body); toast('Mensagem copiada.'); } catch { window.prompt('Copie a mensagem:', m.body); }
+  }));
   content.querySelector('[data-access-link]')?.addEventListener('click', async (e) => {
     if (!confirm('Gerar um link pessoal para ela criar a senha? Se um convite foi enviado antes, o link anterior deixa de valer.')) return;
     e.target.disabled = true;
@@ -3624,7 +3630,7 @@ async function render() {
     content.querySelectorAll('[data-plan-open]').forEach((b) => b.addEventListener('click', () => { const d = (journey || []).find((x) => x.number === Number(b.dataset.planOpen)) || encRefs.defByNumber.get(Number(b.dataset.planOpen)); if (d) openEncounterDetailModal(d); }));
   }
   if (jornadaMaterials) wireMaterialSlots(jornadaMaterials);
-  if (messagesData) wireMessagesTab({ client, partyInfo, finState });
+  if (messagesData) wireMessagesTab({ client, partyInfo, finState, log: messagesData.log });
   if (activeTab === 'direcao-marca' && isAssistant && isValidHttpUrl(brandState.bdRow?.pinterest_url)) {
     mountPinterestBoard(document.getElementById('bd-board-area'), brandState.bdRow.pinterest_url);
   }
