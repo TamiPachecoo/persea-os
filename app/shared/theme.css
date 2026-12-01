@@ -1508,3 +1508,16 @@ body.os-staff .mobile-nav-scrim{ background:rgba(10,7,5,.72); }
 }
 .os-section-label{ font-size:11px; letter-spacing:.22em; text-transform:uppercase; color:var(--os-gold, #d2a979); margin:28px 0 12px; }
 .os-plan-custom{ font-size:11px; padding:2px 8px; border-radius:999px; background:rgba(214,168,102,.28); color:#7a5426; font-weight:500; margin-left:4px; }
+/* ← Voltar on the student's page (Dez 2026): back through her tabs / to
+   the previous page, her Início, or the student list. Mostly for phones. */
+.os-backbar{ display:flex; align-items:center; gap:8px; margin:-6px 0 16px; flex-wrap:wrap; }
+.os-back, .os-back-home, .os-back-list{ display:inline-flex; align-items:center; gap:6px; padding:8px 14px 8px 10px; border-radius:999px; border:1px solid var(--os-line); background:rgba(255,236,210,.05); color:var(--os-text); font-size:13.5px; text-decoration:none; cursor:pointer; font-family:inherit; }
+.os-back{ padding-right:16px; }
+.os-back-list{ margin-left:auto; color:var(--os-muted); }
+.os-back:hover, .os-back-home:hover, .os-back-list:hover{ border-color:var(--os-gold); }
+@media (max-width:760px){ .os-backbar{ margin:0 0 14px; } .os-back-home span, .os-back-list span{ font-size:13px; } }
+@media (max-width:1023px){
+  /* Phones/tablets: the back bar stays reachable while scrolling, just
+     under the sticky top bar. */
+  .os-backbar{ position:sticky; top:calc(72px + env(safe-area-inset-top)); z-index:20; margin:0 -16px 14px; padding:8px 16px; background:rgba(22,15,10,.88); backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); border-bottom:1px solid var(--os-line); }
+}

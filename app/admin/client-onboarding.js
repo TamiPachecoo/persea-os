@@ -96,9 +96,36 @@ if (!profile || !['admin', 'assistant'].includes(profile.role)) {
 document.body.innerHTML = renderShell({ role: profile.role, active: profile.role === 'assistant' ? 'leads.html' : 'crm.html', title: 'Onboarding' });
 const content = document.getElementById('app-content');
 const isAssistant = profile.role === 'assistant';
-let activeTab = 'jornada';
 // Old 'pesquisa' tab links (bookmarks, notifications) land on Questionários.
 const tabAlias = (t) => (t === 'pesquisa' ? 'questionarios' : t);
+// The open tab lives in the URL (?tab=) and in the browser history, so the
+// phone's back gesture / the ← Voltar arrow steps back through the tabs
+// she opened before leaving the student's page (Dez 2026).
+let activeTab = tabAlias(new URLSearchParams(location.search).get('tab') || 'jornada');
+function goTab(tab) {
+  tab = tabAlias(tab);
+  if (tab !== activeTab) {
+    const url = new URL(location.href);
+    if (tab === 'jornada') url.searchParams.delete('tab'); else url.searchParams.set('tab', tab);
+    history.pushState({ tab, inPage: true }, '', url);
+  }
+  activeTab = tab;
+  render();
+}
+history.replaceState({ ...(history.state || {}), tab: activeTab }, '', location.href);
+window.addEventListener('popstate', (e) => {
+  activeTab = tabAlias(e.state?.tab || new URLSearchParams(location.search).get('tab') || 'jornada');
+  render();
+});
+const CLIENT_LIST_HREF = profile.role === 'assistant' ? '/assistant/clients.html' : '/admin/crm.html';
+// ← Voltar: the previous tab if she moved between tabs here; otherwise the
+// page she came from inside the app; otherwise the student list.
+function goBack() {
+  if (history.state?.inPage) { history.back(); return; }
+  let sameApp = false;
+  try { sameApp = !!document.referrer && new URL(document.referrer).origin === location.origin && !document.referrer.includes('client-onboarding.html'); } catch { /* ignore */ }
+  if (sameApp && history.length > 1) history.back(); else location.href = CLIENT_LIST_HREF;
+}
 const ASSISTANT_HIDDEN_TABS = new Set(['pesquisa']);
 
 if (!clientId) {
@@ -997,7 +1024,7 @@ function wireEncounterTrack(root) {
         positionLabel: { completed: 'Concluído', scheduled: `Agendado · ${def.scheduledAt ? formatDateTime(def.scheduledAt) : ''}`, pending: 'Próximo — a agendar', waiting_on_client: 'Próximo — aguardando resposta', locked: 'Mais adiante' }[def.status] || '',
       }) + `<div class="flex gap-3 flex-wrap mt-2">${(homeworkFor(number, encounterCtx.refs, encounterCtx.activityStatus)).map((h) => ACTIVITY_STAFF_TAB[h.slug] ? `<button type="button" class="btn-text" data-modal-tab="${ACTIVITY_STAFF_TAB[h.slug]}">Ver ${escHtml(h.title)} →</button>` : '').join('')}</div>`,
     });
-    el.querySelectorAll('[data-modal-tab]').forEach((b) => b.addEventListener('click', () => { close(); activeTab = tabAlias(b.dataset.modalTab); render(); }));
+    el.querySelectorAll('[data-modal-tab]').forEach((b) => b.addEventListener('click', () => { close(); goTab(b.dataset.modalTab); }));
   }));
 
   const form = root.querySelector('#encounter-plan');
@@ -2543,8 +2570,7 @@ function wireEncontrosTab(encontros) {
   }));
   content.querySelectorAll('[data-notify-meeting]').forEach((btn) => btn.addEventListener('click', () => {
     msgState = { ...msgState, kind: 'meeting', meetingId: btn.dataset.notifyMeeting, draft: null };
-    activeTab = 'mensagens';
-    render();
+    goTab('mensagens');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }));
   content.querySelectorAll('[data-upload-files]').forEach((input) => {
@@ -2909,6 +2935,11 @@ function osClientHeader(c, status, contract, journey) {
   const live = status.badgeClass === 'badge-completed' || c.access_status === 'active';
   const next = osNextEncounter(journey);
   return `
+    <nav class="os-backbar">
+      <button type="button" class="os-back" data-os-back aria-label="Voltar">${icon('chevronLeft', 20)}<span>Voltar</span></button>
+      ${activeTab !== 'jornada' ? `<button type="button" class="os-back-home" data-tab="jornada">${icon('home', 16)}<span>Início de ${escHtml(c.full_name.split(' ')[0])}</span></button>` : ''}
+      <a href="${CLIENT_LIST_HREF}" class="os-back-list">${icon('users', 16)}<span>Clientes</span></a>
+    </nav>
     <section class="os-hero">
       ${osPhoto(c)}
       <div class="os-hero-body">
@@ -2999,7 +3030,7 @@ async function openEncounterDetailModal(def) {
   if (!el.isConnected) return;
   el.innerHTML = body;
   el.querySelector('[data-enc-schedule]')?.addEventListener('click', () => { close(); openScheduleNextModal(def); });
-  el.querySelector('[data-enc-goto]')?.addEventListener('click', () => { close(); activeTab = 'encontros'; render(); });
+  el.querySelector('[data-enc-goto]')?.addEventListener('click', () => { close(); goTab('encontros'); });
   el.querySelector('[data-enc-edit]')?.addEventListener('click', () => { close(); openEncounterContentEditor(def.number); });
 }
 
@@ -3400,8 +3431,9 @@ async function render() {
     toast('Jornada atualizada — já aparece assim no app.');
     render();
   });
+  content.querySelector('[data-os-back]')?.addEventListener('click', goBack);
   content.querySelectorAll('[data-tab]').forEach((btn) => {
-    btn.addEventListener('click', () => { activeTab = tabAlias(btn.dataset.tab); render(); });
+    btn.addEventListener('click', () => goTab(btn.dataset.tab));
   });
   // Header: ⋮ menu, edit panels, "Agendar encontro".
   const kebabMenu = content.querySelector('[data-os-kebab-menu]');
