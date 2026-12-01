@@ -2728,7 +2728,7 @@ function questionnairesTabHtml({ extraction, archetypeState, surveyState, valueA
 // assistant introduces herself as part of Nay's team.
 let msgState = { kind: 'welcome', meetingId: '', lineId: '', draft: null };
 const MSG_KINDS = [
-  ['welcome', 'Boas-vindas'], ['meeting', 'Encontro agendado'], ['reminder', 'Lembrete de encontro'],
+  ['contract', 'Contrato no e-mail'], ['welcome', 'Boas-vindas'], ['meeting', 'Encontro agendado'], ['reminder', 'Lembrete de encontro'],
   ['installment', 'Próxima parcela'], ['paid', 'Pagamento recebido'], ['free', 'Mensagem livre'],
 ];
 const MSG_KIND_LABEL = { ...Object.fromEntries(MSG_KINDS), invite: 'Convite de acesso' };
@@ -2758,6 +2758,17 @@ function buildMessage(kind, { client, partyInfo, finState, meetings }) {
   const line = openLines.find((l) => l.id === msgState.lineId) || openLines[0];
   const meetingText = (m) => `*${m.title}*, ${fmtDayLong(m.item_date)}, às *${fmtHour(m.item_date)}*`;
   switch (kind) {
+    case 'contract': {
+      // Sent once the contract went out for signature (Autentique e-mails
+      // it): where to find it, and that signing unlocks the PERSEA app.
+      const email = partyInfo?.email || client.email;
+      const program = PROGRAM_LABEL_BY_SLUG[client.program_slug];
+      return [hello, '',
+        `O seu contrato${program ? ` do programa *${program}*` : ''} já está no seu e-mail${email ? ` (${email})` : ''}. Ele chega pela *Autentique*, a plataforma de assinatura digital que usamos.`, '',
+        'É bem simples: abra o e-mail, confira os dados e assine pelo próprio link, inclusive pelo celular. Se não encontrar, dê uma olhadinha na caixa de spam ou em Promoções.', '',
+        'Assim que o contrato for assinado, você recebe o seu acesso à plataforma *PERSEA* (app.naymurta.com), onde vai acompanhar toda a sua jornada: encontros, materiais e atividades.', '',
+        'Qualquer dúvida, é só chamar por aqui.', '', sign].join('\n');
+    }
     case 'welcome': {
       const access = ['created', 'active'].includes(client.access_status)
         ? `Seu acesso ao app já está liberado: entre em *app.naymurta.com* com o seu e-mail (${client.email}). Se ainda não criou a sua senha, use o link que chegou no seu e-mail ou toque em "Primeiro acesso".`
