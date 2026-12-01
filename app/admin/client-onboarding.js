@@ -2752,9 +2752,9 @@ function questionnairesTabHtml({ extraction, archetypeState, surveyState, valueA
 // send is recorded in client_message_log (staff-only) so Nay and the
 // assistant can see what already went out. Nay signs as herself; the
 // assistant introduces herself as part of Nay's team.
-let msgState = { kind: 'welcome', meetingId: '', lineId: '', draft: null };
+let msgState = { kind: 'welcome', meetingId: '', lineId: '', draft: null, accessLink: null };
 const MSG_KINDS = [
-  ['contract', 'Contrato no e-mail'], ['welcome', 'Boas-vindas'], ['meeting', 'Encontro agendado'], ['reminder', 'Lembrete de encontro'],
+  ['contract', 'Contrato no e-mail'], ['access', 'Convite para a plataforma'], ['welcome', 'Boas-vindas'], ['meeting', 'Encontro agendado'], ['reminder', 'Lembrete de encontro'],
   ['installment', 'Próxima parcela'], ['paid', 'Pagamento recebido'], ['free', 'Mensagem livre'],
 ];
 const MSG_KIND_LABEL = { ...Object.fromEntries(MSG_KINDS), invite: 'Convite de acesso' };
@@ -2764,15 +2764,16 @@ const brlCents = (c) => (c / 100).toLocaleString('pt-BR', { style: 'currency', c
 const dueDay = (d) => new Date(`${d}T12:00:00`).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' });
 
 async function loadMessagesData() {
-  const [{ data: meetings }, { data: log }] = await Promise.all([
+  const [{ data: meetings }, { data: log }, { data: access }] = await Promise.all([
     supabase.from('agenda_items').select('id, title, item_date, online_link, status').eq('related_student_id', clientId)
       .eq('status', 'upcoming').gte('item_date', new Date(Date.now() - 2 * 3600e3).toISOString()).order('item_date'),
     supabase.from('client_message_log').select('*').eq('client_id', clientId).order('created_at', { ascending: false }).limit(15),
+    supabase.rpc('client_access_state', { p_client_id: clientId }),
   ]);
-  return { meetings: meetings || [], log: log || [] };
+  return { meetings: meetings || [], log: log || [], access: access || null };
 }
 
-function buildMessage(kind, { client, partyInfo, finState, meetings }) {
+function buildMessage(kind, { client, partyInfo, finState, meetings, access }) {
   const first = (partyInfo?.social_name || client.full_name || '').trim().split(/\s+/)[0];
   const isNay = profile.role === 'admin';
   const me = voice(profile);
@@ -2794,6 +2795,27 @@ function buildMessage(kind, { client, partyInfo, finState, meetings }) {
         'É bem simples: abra o e-mail, confira os dados e assine pelo próprio link, inclusive pelo celular. Se não encontrar, dê uma olhadinha na caixa de spam ou em Promoções.', '',
         'Assim que o contrato for assinado, você recebe o seu acesso à plataforma *PERSEA* (app.naymurta.com), onde vai acompanhar toda a sua jornada: encontros, materiais e atividades.', '',
         'Qualquer dúvida, é só chamar por aqui.', '', sign].join('\n');
+    }
+    case 'access': {
+      // Invite to the platform, by her real access state (client_access_state):
+      // password already created → how to log in; otherwise her personal
+      // create-password link (generated above the message) or the
+      // "Primeiro acesso" steps on the login page.
+      const email = client.email;
+      const install = 'Para ter o app sempre à mão no celular ou no computador: app.naymurta.com/tutorial-instalar.html';
+      if (access?.has_password) {
+        return [hello, '', 'Passando para lembrar que a plataforma *PERSEA* está te esperando, com toda a sua jornada: encontros, materiais e atividades.', '',
+          `É só entrar em *app.naymurta.com* com o seu e-mail (${email}) e a sua senha. Se não lembrar a senha, toque em *Esqueci minha senha*.`, '',
+          install, '', 'Qualquer dúvida, é só chamar por aqui.', '', sign].join('\n');
+      }
+      const how = msgState.accessLink
+        ? ['Toque no link abaixo para criar a sua senha (mínimo de 8 caracteres):', msgState.accessLink, '', 'O link é pessoal e vale por 24 horas.']
+        : access?.has_login
+          ? ['Para entrar pela primeira vez:', '1. Acesse *app.naymurta.com*', '2. Toque em *Primeiro acesso? Criar minha senha*', `3. Digite o seu e-mail (${email}) e use o link que chegar para criar a sua senha. Se não encontrar, olhe também no spam.`]
+          : null;
+      if (!how) return null;
+      return [hello, '', 'Seu acesso à plataforma *PERSEA* está pronto! Lá você acompanha toda a sua jornada: encontros, materiais e atividades.', '',
+        ...how, '', `Depois, é só entrar em *app.naymurta.com* com o seu e-mail (${email}) e a sua senha.`, '', install, '', 'Qualquer dúvida, é só chamar por aqui.', '', sign].join('\n');
     }
     case 'welcome': {
       const access = ['created', 'active'].includes(client.access_status)
@@ -2835,9 +2857,19 @@ function messagesTabHtml(ctx, data) {
   const phone = (partyInfo?.whatsapp || '').replace(/\D/g, '');
   const openLines = (finState?.lines || []).filter((l) => l.outstanding_cents > 0);
   const needsMeeting = ['meeting', 'reminder'].includes(msgState.kind);
-  const generated = buildMessage(msgState.kind, { ...ctx, meetings: data.meetings });
+  const generated = buildMessage(msgState.kind, { ...ctx, meetings: data.meetings, access: data.access });
   const body = msgState.draft ?? generated ?? '';
-  const missing = needsMeeting && !data.meetings.length ? 'Nenhum encontro agendado. Agende em Agenda e volte aqui.'
+  const acc = data.access;
+  const accessNote = msgState.kind !== 'access' ? '' : `
+    <div class="flex items-center justify-between gap-3 flex-wrap mb-3 rounded" style="padding:10px 14px;border:1px solid var(--line);">
+      <p class="text-sm">${!acc ? 'Não foi possível ver o acesso dela agora.'
+        : acc.has_password ? `<span style="color:#8fae8b;">✓ Já criou a senha</span>${acc.last_sign_in_at ? ` · último acesso em ${formatDateTime(acc.last_sign_in_at)}` : ' · ainda não entrou'}`
+        : acc.has_login ? `<span style="color:var(--terracotta);">Ainda não criou a senha</span>${acc.invited_at ? ` · convite enviado em ${formatDate(acc.invited_at)}, nunca usado` : ''}`
+        : '<span style="color:var(--terracotta);">Ainda não tem acesso criado</span>'}</p>
+      ${acc && !acc.has_password ? `<button type="button" data-access-link class="btn-ghost" style="padding:7px 14px;font-size:12px;">${msgState.accessLink ? 'Gerar outro link' : 'Gerar link pessoal de acesso'}</button>` : ''}
+    </div>`;
+  const missing = msgState.kind === 'access' && !generated && !msgState.draft ? 'Ela ainda não tem acesso: toque em “Gerar link pessoal de acesso” para criar o acesso e colocar o link na mensagem.'
+    : needsMeeting && !data.meetings.length ? 'Nenhum encontro agendado. Agende em Agenda e volte aqui.'
     : msgState.kind === 'installment' && !openLines.length ? 'Nenhuma parcela em aberto.' : '';
   return `
     ${card(`
@@ -2848,6 +2880,7 @@ function messagesTabHtml(ctx, data) {
       </div>
       ${needsMeeting && data.meetings.length > 1 ? `<select data-msg-meeting class="field text-sm mb-3">${data.meetings.map((m) => `<option value="${m.id}" ${m.id === msgState.meetingId ? 'selected' : ''}>${escHtml(m.title)} · ${formatDateTime(m.item_date)}</option>`).join('')}</select>` : ''}
       ${msgState.kind === 'installment' && openLines.length > 1 ? `<select data-msg-line class="field text-sm mb-3">${openLines.map((l) => `<option value="${l.id}" ${l.id === msgState.lineId ? 'selected' : ''}>${brlCents(l.outstanding_cents)} · vence ${formatDate(l.due_date)}</option>`).join('')}</select>` : ''}
+      ${accessNote}
       ${missing ? `<p class="text-sm" style="color:var(--muted);">${missing}</p>` : `
       <textarea data-msg-body class="field text-sm" rows="12" style="line-height:1.6;">${escHtml(body)}</textarea>
       <div class="flex items-center gap-2 flex-wrap mt-3">
@@ -2879,6 +2912,15 @@ function wireMessagesTab(ctx) {
   content.querySelector('[data-msg-meeting]')?.addEventListener('change', (e) => { msgState = { ...msgState, meetingId: e.target.value, draft: null }; render(); });
   content.querySelector('[data-msg-line]')?.addEventListener('change', (e) => { msgState = { ...msgState, lineId: e.target.value, draft: null }; render(); });
   content.querySelector('[data-msg-reset]')?.addEventListener('click', () => { msgState = { ...msgState, draft: null }; render(); });
+  content.querySelector('[data-access-link]')?.addEventListener('click', async (e) => {
+    if (!confirm('Gerar um link pessoal para ela criar a senha? Se um convite foi enviado antes, o link anterior deixa de valer.')) return;
+    e.target.disabled = true;
+    const { data, error } = await supabase.functions.invoke('invite-client', { body: { client_id: clientId, channel: 'link' } });
+    if (error || data?.error || !data?.url) { e.target.disabled = false; toast(await functionErrorMessage(data, error), { tone: 'error' }); return; }
+    msgState = { ...msgState, accessLink: data.url, draft: null };
+    toast('Link gerado e colocado na mensagem. Ele vale por 24 horas.');
+    render();
+  });
   const area = content.querySelector('[data-msg-body]');
   area?.addEventListener('input', () => { msgState.draft = area.value; });
   content.querySelectorAll('[data-msg-send]').forEach((b) => b.addEventListener('click', async () => {
