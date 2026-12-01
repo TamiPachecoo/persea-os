@@ -1931,14 +1931,18 @@ function wireStudentUploads(root, up, firstName) {
   });
 }
 
-function deliverableStatus(row) {
+function deliverableStatus(row, isKit = false) {
   if (row?.delivered_at) return { label: 'Entregue', cls: 'badge-completed' };
-  if (row?.file_url || row?.canva_url || row?.file_path || row?.pinterest_url) return { label: 'Aguardando aprovação', cls: 'badge-progress' };
+  if (row?.file_url || row?.canva_url || row?.file_path || row?.pinterest_url) return { label: isKit ? 'Aguardando aprovação' : 'Pronto para entregar', cls: 'badge-progress' };
   return { label: 'Não iniciado', cls: 'badge-locked' };
 }
 
+// Projeto de Imagem materials (E3 + Ensaio) need no approval: whoever
+// prepared them — Nay or the assistant — delivers (Dez 2026; database
+// trigger enforce_staff_delivery). The Kit Digital stays Nay's to approve.
 function imageDeliverableRow({ key, label, row, isKit }) {
-  const status = deliverableStatus(row);
+  const status = deliverableStatus(row, isKit);
+  const canDeliver = !isAssistant || !isKit;
   const hasContent = !!(row?.file_url || row?.canva_url || row?.file_path || row?.pinterest_url);
   return `
     <div class="py-3 border-b border-white/5 last:border-0">
@@ -1953,8 +1957,8 @@ function imageDeliverableRow({ key, label, row, isKit }) {
         ${isValidHttpUrl(row?.file_url) ? `<a ${externalLinkAttrs(row.file_url)} class="btn-text">Ver link ↗</a>` : ''}
         ${isValidHttpUrl(row?.canva_url) ? `<a ${externalLinkAttrs(row.canva_url)} class="btn-text">Abrir no Canva ↗</a>` : ''}
         ${isValidHttpUrl(row?.pinterest_url) ? `<a ${externalLinkAttrs(row.pinterest_url)} class="btn-text">Pinterest ↗</a>` : ''}
-        ${!isAssistant && hasContent && !row?.delivered_at ? `<button type="button" data-approve-deliverable="${key}" data-is-kit="${isKit ? '1' : '0'}" class="btn-primary" style="padding:6px 14px;font-size:12px;">Aprovar e Entregar</button>` : ''}
-        ${!isAssistant && row?.delivered_at ? `<button type="button" data-revert-deliverable="${key}" data-is-kit="${isKit ? '1' : '0'}" class="btn-text" style="color:var(--terracotta);">Reverter entrega</button>` : ''}
+        ${canDeliver && hasContent && !row?.delivered_at ? `<button type="button" data-approve-deliverable="${key}" data-is-kit="${isKit ? '1' : '0'}" class="btn-primary" style="padding:6px 14px;font-size:12px;">${isKit ? 'Aprovar e Entregar' : 'Entregar para a aluna'}</button>` : ''}
+        ${canDeliver && row?.delivered_at ? `<button type="button" data-revert-deliverable="${key}" data-is-kit="${isKit ? '1' : '0'}" class="btn-text" style="color:var(--terracotta);">Reverter entrega</button>` : ''}
       </div>
     </div>
   `;
@@ -1988,7 +1992,7 @@ function ensaioMaterialsHtml(imageProject) {
         <p class="text-xs uppercase" style="color:var(--gold);letter-spacing:.14em;">E4 · Ensaio Fotográfico</p>
         <span class="text-xs text-white/30">a assistente pode preparar</span>
       </div>
-      <p class="text-xs text-white/40 mb-1">Moodboard no Pinterest, Canva e/ou PDF — o que estiver preenchido aparece para a cliente${isAssistant ? ' depois que a Nay aprovar' : ' quando você aprovar'}.</p>
+      <p class="text-xs text-white/40 mb-1">Moodboard no Pinterest, Canva e/ou PDF — o que estiver preenchido aparece para a cliente quando for entregue ("Entregar para a aluna").</p>
       ${imageDeliverableRow({ key: ENSAIO_SLUG, label: GUIDE_LABELS[ENSAIO_SLUG], row: imageProject.guideBySlug[ENSAIO_SLUG], isKit: false })}
     </div>`;
 }
@@ -2484,7 +2488,7 @@ function encontrosTabHtml(encontros, imageProject = null) {
   // upload ahead of time.
   const materialsCard = card(`
     <p class="text-sm text-white/50 mb-1">Materiais dos encontros</p>
-    <p class="text-xs text-white/30 mb-1">Envie quando quiser; só aparece no app depois que ${isAssistant ? 'a Nay liberar' : 'você liberar ("Liberar no app" / "Aprovar e Entregar")'}.</p>
+    <p class="text-xs text-white/30 mb-1">Envie quando quiser; só aparece no app depois de liberado. ${isAssistant ? 'Os materiais da E3 e o Ensaio Fotográfico você mesma entrega ("Entregar para a aluna"); o Guia de Posicionamento e o Kit Digital a Nay libera.' : 'Use "Liberar no app" / "Entregar para a aluna" — os materiais da E3 e o Ensaio a assistente também pode entregar.'}</p>
     ${[...new Set([...Object.keys(ENCOUNTER_MATERIALS).map(Number), 3])].sort((a, b) => a - b).map((n) => (n === 3 ? e3MaterialsHtml(imageProject) : materialSlotHtml(n, materials) + (n === 4 ? ensaioMaterialsHtml(imageProject) : ''))).join('')}
   `, 'mb-6');
   const recordingsCard = card(`
@@ -3677,8 +3681,8 @@ async function render() {
   content.querySelectorAll('[data-approve-deliverable]').forEach((btn) => {
     btn.addEventListener('click', async () => {
       const error = await setDeliveryStatus({ key: btn.dataset.approveDeliverable, isKit: btn.dataset.isKit === '1', delivered: true });
-      if (error) { toast('Não foi possível aprovar agora.', { tone: 'error' }); return; }
-      toast('Material aprovado e entregue.');
+      if (error) { toast('Não foi possível entregar agora.', { tone: 'error' }); return; }
+      toast('Material entregue — já aparece no app dela.');
       render();
     });
   });

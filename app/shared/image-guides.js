@@ -4,8 +4,9 @@
 //        named in image_guides.label).
 //   E4 — Ensaio Fotográfico (moodboard_ensaio): Pinterest moodboard, Canva
 //        and/or PDF — whichever is filled shows to the student.
-// The assistant prepares any of them; only Nay delivers (delivered_at,
-// enforced by a database trigger), and the student reads a row only after.
+// The assistant prepares any of them and delivers it herself — no approval
+// from Nay needed (delivered_at, trigger enforce_staff_delivery); the
+// student reads a row only after delivery.
 export const GUIDE_LABELS = {
   direcionamento_imagem: 'Direcionamento de Imagem', // E3, prepared by the assistant (Dez 2026)
   paleta_cores: 'Cartela de Cores',
