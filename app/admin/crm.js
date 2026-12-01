@@ -15,7 +15,6 @@ import { requireProfile } from '../shared/supabase-auth.js';
 import { supabase } from '../shared/supabase-client.js';
 import { deriveClientStatus, NEXT_ACTION_LABEL } from '../shared/client-status.js';
 import { computeTeamNextStep } from '../shared/team-action-model.js';
-import { engagementOf } from '../shared/engagement-panel.js';
 import { dueStripHtml } from '../shared/team-tasks.js';
 import { openRegistrationMessageModal } from '../shared/signature.js';
 
@@ -63,13 +62,10 @@ async function loadRealClients() {
   await Promise.all(withStatus.filter((c) => c._status.label === 'Acesso ativo').map(async (c) => {
     c._teamNextStep = await computeTeamNextStep(c, c.id);
   }));
-  // Engagement (last login, her own actions, meetings) — client_engagement()
-  // is staff-only; if it fails the list still shows, just without it.
-  const { data: eng } = await supabase.rpc('client_engagement');
-  const engById = new Map((eng || []).map((e) => [e.client_id, e]));
-  withStatus.forEach((c) => { c._eng = engagementOf(engById.get(c.id)); }); // only orders the lists — the panel itself is in the tech view (shared/engagement-panel.js)
   return withStatus;
 }
+
+const byName = (a, b) => String(a.full_name || '').localeCompare(String(b.full_name || ''), 'pt-BR', { sensitivity: 'base' });
 
 // Clients grouped by where they are: onboarding first, then Fase 1, 2, 3…
 function clientsByPhase(clients) {
@@ -85,8 +81,8 @@ function clientsByPhase(clients) {
     <div class="divide-y" style="border-color:var(--line);">${list.map(productionClientRow).join('')}</div>
   `, 'mb-4');
   return [
-    ...phases.map((ph) => group('', phaseChip(ph), active.filter((c) => (c.phase_index ?? 0) === ph).sort((a, b) => (b._eng?.days ?? 9999) - (a._eng?.days ?? 9999)))),
-    onboarding.length ? group('Em onboarding', '', onboarding, 'Cadastro, contrato ou convite ainda em andamento.') : '',
+    ...phases.map((ph) => group('', phaseChip(ph), active.filter((c) => (c.phase_index ?? 0) === ph).sort(byName))),
+    onboarding.length ? group('Em onboarding', '', [...onboarding].sort(byName), 'Cadastro, contrato ou convite ainda em andamento.') : '',
   ].join('');
 }
 
