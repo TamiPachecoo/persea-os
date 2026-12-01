@@ -885,7 +885,7 @@ function osEncounterPlanHtml(client, refs, plan, journey) {
       ${line('A cliente prepara', encounterBring(d.number, refs))}
       ${line('A equipe prepara', del.prep)}
       ${line('A cliente recebe', del.released)}
-      ${!isAssistant ? `<div class="mt-2"><button type="button" class="os-paper-btn" data-plan-edit="${d.number}">✎ ${isCustomEncounter(d.number, refs) ? 'Editar conteúdo dela' : 'Personalizar para ela'}</button></div>` : ''}`;
+      ${`<div class="mt-2"><button type="button" class="os-paper-btn" data-plan-edit="${d.number}">✎ ${isCustomEncounter(d.number, refs) ? 'Editar conteúdo dela' : 'Personalizar para ela'}</button></div>`}`;
   };
   return `
     <section class="os-paper os-plan mb-6">
@@ -2979,7 +2979,7 @@ async function openEncounterDetailModal(def) {
         <div class="flex gap-2 flex-wrap">
           ${canSchedule ? `<button type="button" class="btn-primary" data-enc-schedule style="padding:9px 18px;font-size:12.5px;">${meetings.length ? '+ Agendar outra data' : `+ Agendar o E${def.number}`}</button>` : ''}
           <button type="button" class="btn-ghost" data-enc-goto style="padding:9px 18px;font-size:12.5px;">Abrir em Encontros →</button>
-          ${!isAssistant ? '<button type="button" class="btn-ghost" data-enc-edit style="padding:9px 18px;font-size:12.5px;">✎ Personalizar este encontro</button>' : ''}
+          <button type="button" class="btn-ghost" data-enc-edit style="padding:9px 18px;font-size:12.5px;">✎ Personalizar este encontro</button>
         </div>
       </div>
       ${detail}
