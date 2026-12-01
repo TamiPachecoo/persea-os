@@ -885,7 +885,7 @@ function osEncounterPlanHtml(client, refs, plan, journey) {
       ${line('A cliente prepara', encounterBring(d.number, refs))}
       ${line('A equipe prepara', del.prep)}
       ${line('A cliente recebe', del.released)}
-      ${`<div class="mt-2"><button type="button" class="os-paper-btn" data-plan-edit="${d.number}">✎ ${isCustomEncounter(d.number, refs) ? 'Editar conteúdo dela' : 'Personalizar para ela'}</button></div>`}`;
+`;
   };
   return `
     <section class="os-paper os-plan mb-6">
@@ -915,6 +915,7 @@ function osEncounterPlanHtml(client, refs, plan, journey) {
               <div class="os-plan-actions">
                 ${canSchedule ? `<button type="button" class="os-paper-btn" data-plan-schedule="${d.number}">Agendar</button>` : ''}
                 <button type="button" class="os-paper-btn" data-plan-open="${d.number}">Ver tudo</button>
+                <button type="button" class="os-paper-btn" data-plan-edit="${d.number}" title="Escolher o que ela precisa enviar e o que você entrega neste encontro">✎ ${isCustomEncounter(d.number, refs) ? 'Editar' : 'Personalizar'}</button>
                 <button type="button" class="enc-order-btn" data-order-move="-1" aria-label="Subir E${d.number}" ${i === 0 ? 'disabled' : ''}>↑</button>
                 <button type="button" class="enc-order-btn" data-order-move="1" aria-label="Descer E${d.number}" ${i === seq.length - 1 ? 'disabled' : ''}>↓</button>
               </div>
@@ -2996,9 +2997,32 @@ async function openEncounterDetailModal(def) {
 // and what Nay hands her there. Saved in client_encounter_plans.
 // encounter_custom; "Voltar ao padrão" removes it so the standard program
 // content applies again. The student sees her version in the app.
-function openEncounterContentEditor(number) {
+// What she needs from the student / what Nay delivers come from a shared
+// list (deliverable_catalog) she ticks per encounter; "Adicionar" creates a
+// new item there, so it's offered for every student from then on.
+async function loadDeliverableCatalog() {
+  const { data } = await supabase.from('deliverable_catalog').select('kind, label, sort_order').eq('archived', false).order('sort_order').order('label');
+  const out = { deliver: [], request: [] };
+  (data || []).forEach((r) => { if (out[r.kind]) out[r.kind].push(r.label); });
+  return out;
+}
+function catalogPickerHtml(kind, name, options, selected, placeholder) {
+  const sel = new Set(selected);
+  const all = [...new Set([...options, ...selected])];
+  return `
+    <div class="space-y-1" data-pick-list="${name}">${all.map((t) => `
+      <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="${name}" value="${escHtml(t)}" ${sel.has(t) ? 'checked' : ''}/> ${escHtml(t)}</label>`).join('')
+      || `<p class="text-xs" data-pick-empty style="color:var(--muted);">Nenhum item ainda — adicione abaixo.</p>`}</div>
+    <div class="flex gap-2 mt-2">
+      <input type="text" class="field text-sm" data-pick-new="${name}" data-pick-kind="${kind}" placeholder="${placeholder}" maxlength="200" style="flex:1;min-width:0;" />
+      <button type="button" class="btn-ghost" data-pick-add="${name}" style="padding:8px 14px;font-size:12.5px;flex:none;">+ Adicionar</button>
+    </div>`;
+}
+
+async function openEncounterContentEditor(number) {
   const refs = encounterCtx?.refs;
   if (!refs) return;
+  const catalog = await loadDeliverableCatalog();
   const def = refs.defByNumber.get(number);
   const custom = encounterCustom(encounterCtx.plan, number);
   const firstName = escHtml(currentClient.full_name.split(' ')[0]);
@@ -3018,10 +3042,10 @@ function openEncounterContentEditor(number) {
         <div>${label('Atividades do app — ela conclui antes', 'Marque as atividades que ela precisa fazer antes deste encontro.')}
           <div class="space-y-1">${acts.map((a) => `
             <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="hw" value="${escHtml(a.slug)}" ${currentHw.has(a.slug) ? 'checked' : ''}/> ${escHtml(a.title)}</label>`).join('') || '<p class="text-xs" style="color:var(--muted);">Nenhuma atividade do app neste programa.</p>'}</div></div>
-        <div>${label('O que ela precisa preparar ou trazer', 'Um item por linha. Ex.: “Trazer 3 referências de marcas que admira”.')}
-          <textarea name="bring" class="field text-sm" rows="3">${escHtml(encounterBring(number, refs).join('\n'))}</textarea></div>
-        <div>${label('O que você entrega para ela neste encontro', 'Um item por linha. Links reais continuam sendo liberados em Encontros/Entregáveis.')}
-          <textarea name="released" class="field text-sm" rows="3">${escHtml(released.join('\n'))}</textarea></div>
+        <div>${label('O que você precisa receber dela', 'Marque o que ela deve preparar ou enviar antes deste encontro. Não achou? Adicione um item novo — ele fica disponível para as outras alunas também.')}
+          ${catalogPickerHtml('request', 'bring', catalog.request, encounterBring(number, refs), 'Ex.: Fotos de 5 looks que usa para atender')}</div>
+        <div>${label('O que você entrega para ela neste encontro', 'Marque as entregas deste encontro ou adicione uma nova. Os links reais continuam sendo liberados em Encontros/Entregáveis.')}
+          ${catalogPickerHtml('deliver', 'released', catalog.deliver, released, 'Ex.: Lista de compras curada')}</div>
         <div class="flex justify-between gap-2 flex-wrap">
           ${custom ? '<button type="button" class="btn-ghost" data-enc-reset style="padding:9px 18px;font-size:12.5px;">Voltar ao padrão do programa</button>' : '<span></span>'}
           <div class="flex gap-2">
@@ -3032,7 +3056,27 @@ function openEncounterContentEditor(number) {
       </form>`,
   });
   const form = el.querySelector('#enc-content-form');
-  const lines = (v) => String(v || '').split('\n').map((t) => t.trim()).filter(Boolean);
+  // "+ Adicionar": save the new item in the shared list, then tick it here.
+  form.querySelectorAll('[data-pick-add]').forEach((btn) => {
+    const name = btn.dataset.pickAdd;
+    const input = form.querySelector(`[data-pick-new="${name}"]`);
+    const add = async () => {
+      const text = input.value.trim().replace(/\s+/g, ' ');
+      if (!text) { input.focus(); return; }
+      const list = form.querySelector(`[data-pick-list="${name}"]`);
+      const existing = [...list.querySelectorAll('input')].find((i) => i.value.toLowerCase() === text.toLowerCase());
+      if (existing) { existing.checked = true; input.value = ''; return; }
+      btn.disabled = true;
+      const { error } = await supabase.from('deliverable_catalog').insert({ kind: input.dataset.pickKind, label: text, created_by: profile.id });
+      btn.disabled = false;
+      if (error && error.code !== '23505') { toast(`Não foi possível adicionar: ${error.message}`, { tone: 'error' }); return; }
+      list.querySelector('[data-pick-empty]')?.remove();
+      list.insertAdjacentHTML('beforeend', `<label class="flex items-center gap-2 text-sm"><input type="checkbox" name="${name}" value="${escHtml(text)}" checked/> ${escHtml(text)}</label>`);
+      input.value = '';
+    };
+    btn.addEventListener('click', add);
+    input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } });
+  });
   const save = async (content, msg) => {
     form.querySelectorAll('button').forEach((b) => { b.disabled = true; });
     const { error } = await saveEncounterCustom(clientId, encounterCtx.plan, number, content, profile.id);
@@ -3047,8 +3091,8 @@ function openEncounterContentEditor(number) {
     save({
       focus: String(fd.get('focus') || '').trim(),
       homework: fd.getAll('hw').map(String),
-      bring: lines(fd.get('bring')),
-      released: lines(fd.get('released')),
+      bring: fd.getAll('bring').map(String),
+      released: fd.getAll('released').map(String),
     }, `E${number} personalizado para ${currentClient.full_name.split(' ')[0]} — já aparece assim no app dela.`);
   });
 }
