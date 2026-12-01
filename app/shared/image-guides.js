@@ -7,6 +7,7 @@
 // The assistant prepares any of them; only Nay delivers (delivered_at,
 // enforced by a database trigger), and the student reads a row only after.
 export const GUIDE_LABELS = {
+  direcionamento_imagem: 'Direcionamento de Imagem', // E3, prepared by the assistant (Dez 2026)
   paleta_cores: 'Cartela de Cores',
   guia_producoes_completo: 'Guia de Produções',
   guia_looks_mensal: 'Guia de Produções (Mensal)', // older, kept for existing rows
@@ -15,8 +16,8 @@ export const GUIDE_LABELS = {
 };
 export const ENSAIO_SLUG = 'moodboard_ensaio';
 // What Nay can tick for E3 (custom items come on top).
-export const E3_OPTIONS = ['paleta_cores', 'guia_producoes_completo', 'ferramentas_nova_imagem'];
-export const E3_DEFAULT = ['paleta_cores', 'guia_producoes_completo'];
+export const E3_OPTIONS = ['direcionamento_imagem', 'paleta_cores', 'guia_producoes_completo', 'ferramentas_nova_imagem'];
+export const E3_DEFAULT = ['direcionamento_imagem', 'paleta_cores', 'guia_producoes_completo'];
 
 export const guideLabel = (slug, row) => row?.label || GUIDE_LABELS[slug] || slug;
 export const hasGuideContent = (row) => !!(row?.file_url || row?.canva_url || row?.file_path || row?.pinterest_url);
