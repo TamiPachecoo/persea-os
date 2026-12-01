@@ -152,6 +152,7 @@ body{
   background:rgba(12,10,9,.92); backdrop-filter:blur(10px);
   border-top:1px solid var(--line);
   padding-bottom:env(safe-area-inset-bottom, 0px);
+  transform:translateZ(0); /* own layer: iOS keeps it pinned while scrolling */
 }
 .mobile-tab-link{
   flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center;
@@ -1446,7 +1447,10 @@ body.os-staff .modal-head{ background:var(--os-paper); border-radius:20px 20px 0
   .os-tabs-main::-webkit-scrollbar, .os-tabs-pills::-webkit-scrollbar{ display:none; }
   .os-tab{ padding:12px 12px 14px; gap:7px; }
 }
-html, body{ overflow-x:hidden; }
+/* clip, not hidden: overflow-x:hidden on html+body turns body into its own
+   scroll container on iOS, and the fixed bottom tab bar then drifts up the
+   screen while scrolling. clip cuts the sideways overflow without that. */
+html, body{ overflow-x:clip; }
 @media (max-width:760px){
   .os-tabs{ border-bottom:0; gap:10px; margin-bottom:20px; }
   .os-tabs-main{ display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:0; overflow:visible; border-bottom:1px solid var(--os-line); }
