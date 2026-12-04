@@ -379,6 +379,8 @@ function openDayListModal(key) {
 
 // Types that make sense with no client attached — individual_meeting and
 // checkpoint are always client-specific, so they're never offered here.
+// Meetings the student attends: scheduling them on Google also e-mails her the invite.
+const STUDENT_MEETING_TYPES = ['individual_meeting', 'checkpoint', 'photo_review'];
 const GENERAL_TYPES = ['class', 'group_meeting', 'online_event', 'admin_task', 'deadline', 'photo_review'];
 
 // The "click a day" quick-add flow: pick a client (or none), then pick from
@@ -983,7 +985,10 @@ async function openQuickScheduleModalReal(defaultDateKey, presetClientId) {
 
     if (fd.get('syncGoogle') && realCalendarStatus.connected) {
       const endIso = new Date(new Date(date).getTime() + durationMinutes * 60 * 1000).toISOString();
-      const { data, error } = await supabase.functions.invoke('google-calendar-create-event', { body: { summary: title, start: startIso, end: endIso } });
+      // A meeting with a student: Google e-mails her the invite (Dez 2026).
+      const inviteClient = insertPayload.related_student_id && STUDENT_MEETING_TYPES.includes(insertPayload.type) ? insertPayload.related_student_id : null;
+      const { data, error } = await supabase.functions.invoke('google-calendar-create-event', { body: { summary: title, start: startIso, end: endIso, invite_client_id: inviteClient } });
+      if (!error && data?.invited) toast(`Convite do Google enviado para ${data.invited}.`);
       if (error || data?.error) {
         toast(`Encontro agendado — mas não foi possível criar no Google Calendar: ${data?.error || error.message}`, { tone: 'error' });
       } else {
@@ -1095,7 +1100,9 @@ async function openAgendaModalReal(itemId) {
     const startIso = new Date(form.querySelector('[name="date"]').value).toISOString();
     const endIso = new Date(new Date(startIso).getTime() + (item.duration_minutes || 60) * 60 * 1000).toISOString();
     const summary = form.querySelector('[name="title"]').value || item.title;
-    const { data, error } = await supabase.functions.invoke('google-calendar-create-event', { body: { summary, start: startIso, end: endIso } });
+    const inviteClient = item.related_student_id && STUDENT_MEETING_TYPES.includes(item.type) ? item.related_student_id : null;
+    const { data, error } = await supabase.functions.invoke('google-calendar-create-event', { body: { summary, start: startIso, end: endIso, invite_client_id: inviteClient } });
+    if (!error && data?.invited) toast(`Convite do Google enviado para ${data.invited}.`);
     if (error || data?.error) {
       toast(`Não foi possível criar no Google Calendar: ${data?.error || error.message}`, { tone: 'error' });
       btn.disabled = false; btn.textContent = 'Gerar link do Meet'; return;

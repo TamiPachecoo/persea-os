@@ -5,6 +5,11 @@
 //
 // no_meet: true (Nov 2026) — a time block for a tarefa: busy time on the
 // calendar, no Meet link.
+//
+// invite_client_id (Dez 2026) — a meeting with a student: she is added as a
+// guest (her e-mail from clients, read with the caller's own permissions)
+// and Google e-mails her the invitation (sendUpdates=all), so it lands in
+// her calendar with the Meet link.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const corsHeaders = {
@@ -87,7 +92,7 @@ Deno.serve(async (req) => {
       return json({ error: "apenas admin ou assistente" }, 403);
     }
 
-    const { summary, description, start, end, no_meet = false } = await req.json();
+    const { summary, description, start, end, no_meet = false, invite_client_id = null } = await req.json();
     if (!summary || !start || !end) return json({ error: "summary, start e end são obrigatórios" }, 400);
 
     const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
@@ -97,12 +102,22 @@ Deno.serve(async (req) => {
       return json({ error: "Google Calendar não conectado" }, 400);
     }
 
+    let guestEmail: string | null = null;
+    if (invite_client_id) {
+      const { data: c } = await supabase.from("clients").select("email, is_demo").eq("id", invite_client_id).maybeSingle();
+      const e = String(c?.email || "").trim();
+      if (e && !c?.is_demo && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) guestEmail = e;
+    }
+
     const CLIENT_ID = Deno.env.get("GOOGLE_CLIENT_ID")!;
     const CLIENT_SECRET = Deno.env.get("GOOGLE_CLIENT_SECRET")!;
     const accessToken = await refreshAccessToken(CLIENT_ID, CLIENT_SECRET, conn.refresh_token);
 
     const eventRes = await fetch(
-      `https://www.googleapis.com/calendar/v3/calendars/primary/events${no_meet ? "" : "?conferenceDataVersion=1"}`,
+      `https://www.googleapis.com/calendar/v3/calendars/primary/events?${new URLSearchParams({
+        ...(no_meet ? {} : { conferenceDataVersion: "1" }),
+        ...(guestEmail ? { sendUpdates: "all" } : {}),
+      })}`,
       {
         method: "POST",
         headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
@@ -112,6 +127,7 @@ Deno.serve(async (req) => {
           start: { dateTime: start, timeZone: "America/Sao_Paulo" },
           end: { dateTime: end, timeZone: "America/Sao_Paulo" },
           transparency: "opaque",
+          ...(guestEmail ? { attendees: [{ email: guestEmail }], guestsCanModify: false, guestsCanInviteOthers: false } : {}),
           ...(no_meet ? {} : { conferenceData: { createRequest: { requestId: crypto.randomUUID(), conferenceSolutionKey: { type: "hangoutsMeet" } } } }),
         }),
       },
@@ -131,6 +147,7 @@ Deno.serve(async (req) => {
       event_id: eventJson.id,
       html_link: eventJson.htmlLink || null,
       meet_url: meetUrl,
+      invited: guestEmail,
     });
   } catch (e) {
     return json({ error: String(e) }, 500);

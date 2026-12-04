@@ -43,7 +43,7 @@ import { IMAGE_PHASE, skippedPhaseSet, applicableEncounters } from '../shared/jo
 import {
   loadEncounterRefs, loadPlan, savePlan, clientSequence, homeworkFor, teamDeliverablesFor,
   activityStatusFromProgramState, homeworkProgress, encounterDetailHtml, studentTrackHtml,
-  withPlan, encounterFocus, encounterBring, encounterCustom, isCustomEncounter, saveEncounterCustom,
+  withPlan, encounterFocus, encounterBring, encounterCustom, isCustomEncounter, saveEncounterCustom, studentEncounterLabel,
 } from '../shared/encounter-journey.js';
 import { mountClientTasks } from '../shared/team-tasks.js';
 import { icon } from '../shared/icons.js';
@@ -2353,11 +2353,16 @@ async function openScheduleNextModal(next) {
     let msg = `${title} agendado.`;
     if (fd.get('syncGoogle') && connected) {
       const endIso = new Date(new Date(date).getTime() + durationMinutes * 60000).toISOString();
-      const { data, error: gErr } = await supabase.functions.invoke('google-calendar-create-event', { body: { summary: `${title} · ${currentClient?.full_name || ''}`.trim(), start: startIso, end: endIso } });
+      // She is invited (Google e-mails her), so the event is named the way
+      // she sees it in the app — "Encontro 2 · …", never the standard name.
+      const seq = encounterCtx?.refs ? clientSequence(encounterCtx.refs.defs, currentClient, encounterCtx.plan) : [];
+      const pos = seq.findIndex((d) => d.number === next.number) + 1;
+      const studentTitle = pos ? studentEncounterLabel(pos, next.number, encounterCtx.refs) : 'Encontro';
+      const { data, error: gErr } = await supabase.functions.invoke('google-calendar-create-event', { body: { summary: `${studentTitle} · PERSEA — ${currentClient?.full_name || ''}`.trim(), start: startIso, end: endIso, invite_client_id: clientId } });
       if (gErr || data?.error) msg = `${title} agendado — mas não foi possível criar no Google Calendar.`;
       else {
         await supabase.from('agenda_items').update({ google_event_id: data.event_id, online_link: data.meet_url || created.online_link }).eq('id', created.id);
-        msg = `${title} agendado — também no Google Calendar${data.meet_url ? ', com link do Meet' : ''}.`;
+        msg = `${title} agendado — também no Google Calendar${data.meet_url ? ', com link do Meet' : ''}${data.invited ? `. Convite do Google enviado para ${data.invited}` : ''}.`;
       }
     }
     close();
