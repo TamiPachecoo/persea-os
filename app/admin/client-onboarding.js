@@ -3156,7 +3156,7 @@ async function openEncounterDetailModal(def) {
   const meetings = (rows || []).filter((m) => encounterNumber(m.title) === def.number && m.status !== 'cancelled');
   const ids = meetings.map((m) => m.id);
   const [{ data: arts }, { data: recs }] = await Promise.all([
-    ids.length ? supabase.from('google_meet_drive_artifacts').select('*').in('agenda_item_id', ids) : Promise.resolve({ data: [] }),
+    ids.length ? supabase.from('google_meet_drive_artifacts').select('*').in('agenda_item_id', ids).is('ignored_at', null) : Promise.resolve({ data: [] }),
     ids.length ? supabase.from('meeting_recordings').select('*').in('agenda_item_id', ids) : Promise.resolve({ data: [] }),
   ]);
   const refs = encounterCtx?.refs;

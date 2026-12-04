@@ -560,8 +560,8 @@ async function render() {
   const usesJourney = !!__clientCtx.client?.program_slug?.startsWith('persea');
   const [{ data: recordingRows }, { data: driveArtifactsRaw }, { data: looseFiles }, { data: encounterDefs }] = await Promise.all([
     ids.length ? supabase.from('meeting_recordings').select('*').in('agenda_item_id', ids) : Promise.resolve({ data: [] }),
-    ids.length ? supabase.from('google_meet_drive_artifacts').select('*').in('agenda_item_id', ids) : Promise.resolve({ data: [] }),
-    supabase.from('google_meet_drive_artifacts').select('*').eq('client_id', clientId).is('agenda_item_id', null).order('discovered_at', { ascending: false }),
+    ids.length ? supabase.from('google_meet_drive_artifacts').select('*').in('agenda_item_id', ids).is('ignored_at', null) : Promise.resolve({ data: [] }),
+    supabase.from('google_meet_drive_artifacts').select('*').eq('client_id', clientId).is('agenda_item_id', null).is('ignored_at', null).order('discovered_at', { ascending: false }),
     usesJourney ? supabase.from('encounter_defs').select('number, name, phase, premium_only').order('number') : Promise.resolve({ data: [] }),
   ]);
   const track = await loadStudentTrack(items);

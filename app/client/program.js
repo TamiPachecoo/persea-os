@@ -247,7 +247,7 @@ let tt = (t) => t; // student-facing meeting title (set from her timeline)
 async function loadGenerated(meetings) {
   const ids = meetings.map((m) => m.id);
   const [{ data: arts }, { data: recs }, { data: guides }, materials] = await Promise.all([
-    supabase.from('google_meet_drive_artifacts').select('*').eq('client_id', clientId),
+    supabase.from('google_meet_drive_artifacts').select('*').eq('client_id', clientId).is('ignored_at', null),
     ids.length ? supabase.from('meeting_recordings').select('*').in('agenda_item_id', ids) : Promise.resolve({ data: [] }),
     supabase.from('image_guides').select('*').eq('client_id', clientId).not('delivered_at', 'is', null),
     loadEncounterMaterials(supabase, clientId),

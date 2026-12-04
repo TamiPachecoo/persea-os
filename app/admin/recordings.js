@@ -13,9 +13,12 @@ import {
 import { renderShell, card, toast, badgeFromMaps, initialsAvatar, formatDateTime, isValidHttpUrl, externalLinkAttrs, functionErrorMessage } from '../shared/ui.js';
 import { getCurrentProfile, requireProfile } from '../shared/supabase-auth.js';
 import { supabase } from '../shared/supabase-client.js';
-import { loadDriveArtifacts, linkSessionToClient, linkSessionToMeeting, sessionKeyFor, unlinkArtifact } from '../shared/drive-artifacts-model.js';
+import { loadDriveArtifacts, linkSessionToClient, linkSessionToMeeting, sessionKeyFor, unlinkArtifact, setSessionIgnored } from '../shared/drive-artifacts-model.js';
+import { openNewTaskModal } from '../shared/team-tasks.js';
 
-if (!(await requireProfile('admin'))) throw new Error('not authorized');
+const adminProfile = await requireProfile('admin');
+if (!adminProfile) throw new Error('not authorized');
+let showIgnored = false;
 document.body.innerHTML = renderShell({ role: 'admin', active: 'agenda.html', title: 'Gravações' });
 const content = document.getElementById('app-content');
 
@@ -73,6 +76,7 @@ function slotLabelFor(a) {
 // for a real reported confusion: linking "the folder" row looked like
 // linking "the meeting," while the actual recording/transcript rows sat
 // right below it still showing "sem cliente vinculada."
+const escAttr = (v) => String(v ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 function driveArtifactRow(a, clients, meetingsByClient) {
   const isMatched = !!a.client_id;
   const meetingLabel = a.agenda_items ? `${a.agenda_items.title} · ${formatDateTime(a.agenda_items.item_date)}` : null;
@@ -88,7 +92,10 @@ function driveArtifactRow(a, clients, meetingsByClient) {
       </div>
       <div class="flex items-center gap-2 flex-wrap">
         <a ${externalLinkAttrs(a.web_view_link)} class="btn-text">Abrir no Drive ↗</a>
-        ${isMatched ? `
+        ${a.ignored_at ? `<button type="button" data-ignore-session="${escAttr(sessionKeyFor(a.name))}" data-ignore="0" class="btn-ghost" style="padding:6px 12px;font-size:12px;">Voltar a considerar</button>` : `
+        <button type="button" data-send-class="${escAttr(sessionKeyFor(a.name))}" class="btn-ghost" style="padding:6px 12px;font-size:12px;">Enviar para assistente</button>
+        <button type="button" data-ignore-session="${escAttr(sessionKeyFor(a.name))}" data-ignore="1" class="btn-text" style="color:var(--muted);">Desconsiderar</button>`}
+        ${a.ignored_at ? '' : isMatched ? `
           ${!a.agenda_item_id && (meetingsByClient[a.client_id] || []).length ? `
             <select data-set-meeting-select="${a.id}" class="field text-sm" style="width:auto;">${meetingOptionsHtml(meetingsByClient[a.client_id])}</select>
             <button type="button" data-set-meeting="${a.id}" data-client-id="${a.client_id}" data-session-key="${sessionKeyFor(a.name)}" class="btn-ghost" style="padding:6px 12px;font-size:12px;">Arquivar no encontro</button>
@@ -115,7 +122,11 @@ function driveArtifactRow(a, clients, meetingsByClient) {
 // and keyword are real filters on Google's own side (see
 // google-drive-meet-files), not just cosmetic — a wider date range or a
 // keyword actually changes what Drive returns, up to 25 results per search.
-function renderDriveArtifactsCard({ artifacts, error }, clients, meetingsByClient) {
+function renderDriveArtifactsCard({ artifacts: allArtifacts, error }, clients, meetingsByClient) {
+  // "Desconsiderar" (Dez 2026): set-aside files leave the list; they are
+  // kept and can come back from "Desconsideradas".
+  const artifacts = allArtifacts.filter((a) => !a.ignored_at);
+  const ignored = allArtifacts.filter((a) => a.ignored_at);
   return card(`
     <div class="flex items-center justify-between mb-2 flex-wrap gap-2">
       <div class="flex items-center gap-2">
@@ -149,6 +160,9 @@ function renderDriveArtifactsCard({ artifacts, error }, clients, meetingsByClien
     ${error ? `<p class="text-sm" style="color:var(--terracotta);">Não foi possível carregar: ${error}</p>`
       : artifacts.length ? artifacts.map((a) => driveArtifactRow(a, clients, meetingsByClient)).join('')
       : '<p class="text-sm" style="color:var(--gold);">Nada descoberto ainda. Clique em "Buscar Gravações" ou use a busca avançada.</p>'}
+    ${ignored.length ? `
+      <button type="button" id="toggle-ignored" class="btn-text mt-4" style="color:var(--muted);">${showIgnored ? 'Esconder' : 'Ver'} desconsideradas (${ignored.length})</button>
+      ${showIgnored ? `<div class="mt-2" style="opacity:.75;">${ignored.map((a) => driveArtifactRow(a, clients, meetingsByClient)).join('')}</div>` : ''}` : ''}
   `, 'mb-8');
 }
 
@@ -343,6 +357,33 @@ async function render() {
       render();
     });
   });
+  content.querySelector('#toggle-ignored')?.addEventListener('click', () => { showIgnored = !showIgnored; render(); });
+  content.querySelectorAll('[data-ignore-session]').forEach((btn) => btn.addEventListener('click', async () => {
+    const ignore = btn.dataset.ignore === '1';
+    if (ignore && !confirm('Desconsiderar esta sessão (gravação, transcrição e pasta)? Ela sai da lista e não aparece para ninguém. Dá para voltar em "Ver desconsideradas".')) return;
+    btn.disabled = true;
+    const { error } = await setSessionIgnored(driveArtifacts.artifacts, btn.dataset.ignoreSession, ignore, adminProfile.id);
+    if (error) { btn.disabled = false; toast(`Não foi possível: ${error.message}`, { tone: 'error' }); return; }
+    toast(ignore ? 'Sessão desconsiderada.' : 'Sessão de volta à lista.');
+    render();
+  }));
+  // Nay → a specific assistant: upload this class to Hubla. A team task with
+  // the session's Drive links (recording, transcript, folder).
+  content.querySelectorAll('[data-send-class]').forEach((btn) => btn.addEventListener('click', () => {
+    const key = btn.dataset.sendClass;
+    const files = driveArtifacts.artifacts.filter((a) => sessionKeyFor(a.name) === key && a.web_view_link);
+    const order = { recording: 0, transcript: 1, unknown: 2 };
+    const lines = files.sort((x, y) => (order[x.artifact_type] ?? 3) - (order[y.artifact_type] ?? 3))
+      .map((a) => `${ARTIFACT_TYPE_TEXT_LABEL[a.artifact_type] || 'Arquivo'}: ${a.web_view_link}`);
+    const clientId = files.find((a) => a.client_id)?.client_id || null;
+    openNewTaskModal(adminProfile, {
+      heading: 'Enviar aula para a assistente',
+      title: `Subir a aula na Hubla: ${key}`.slice(0, 200),
+      notes: ['Subir esta aula na Hubla.', '', ...lines].join('\n'),
+      clientId,
+      onSaved: () => toast('Enviada — aparece nas tarefas dela.'),
+    });
+  }));
   content.querySelectorAll('[data-unlink-artifact]').forEach((btn) => {
     btn.addEventListener('click', async () => {
       const { error } = await unlinkArtifact(btn.dataset.unlinkArtifact);

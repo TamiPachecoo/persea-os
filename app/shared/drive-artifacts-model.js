@@ -8,7 +8,7 @@ import { supabase } from './supabase-client.js';
 
 export async function loadDriveArtifacts() {
   const { data, error } = await supabase.from('google_meet_drive_artifacts')
-    .select('id, google_drive_file_id, artifact_type, name, mime_type, web_view_link, agenda_item_id, client_id, encounter_slug, is_checkpoint, match_confidence, matched_at, discovered_at, clients(full_name), agenda_items(title, item_date)')
+    .select('id, google_drive_file_id, artifact_type, name, mime_type, web_view_link, agenda_item_id, client_id, encounter_slug, is_checkpoint, match_confidence, matched_at, discovered_at, ignored_at, clients(full_name), agenda_items(title, item_date)')
     .order('discovered_at', { ascending: false });
   if (error) return { artifacts: [], error: error.message };
   return { artifacts: data || [], error: null };
@@ -24,6 +24,7 @@ export async function loadArtifactsForClient(clientId) {
   const { data, error } = await supabase.from('google_meet_drive_artifacts')
     .select('id, google_drive_file_id, artifact_type, name, mime_type, web_view_link, agenda_item_id, encounter_slug, is_checkpoint, match_confidence, matched_at, discovered_at')
     .eq('client_id', clientId)
+    .is('ignored_at', null) // "Desconsiderar" on Gravações
     .order('discovered_at', { ascending: false });
   if (error) return { artifacts: [], error: error.message };
   return { artifacts: data || [], error: null };
@@ -38,6 +39,7 @@ export async function loadUnlinkedArtifacts() {
   const { data, error } = await supabase.from('google_meet_drive_artifacts')
     .select('id, name, artifact_type')
     .is('client_id', null)
+    .is('ignored_at', null) // "Desconsiderar" on Gravações
     .order('discovered_at', { ascending: false });
   if (error) return { artifacts: [], error: error.message };
   return { artifacts: data || [], error: null };
@@ -150,4 +152,14 @@ export function unlinkArtifact(artifactId) {
     match_confidence: null, matched_at: null, matched_by: null,
     updated_at: new Date().toISOString(),
   }).eq('id', artifactId);
+}
+
+// Gravações → "Desconsiderar" / "Voltar a considerar": the whole session
+// (recording + transcript + folder share the session key) at once.
+export async function setSessionIgnored(artifacts, sessionKey, ignored, profileId) {
+  const ids = artifacts.filter((a) => sessionKeyFor(a.name) === sessionKey).map((a) => a.id);
+  if (!ids.length) return { error: null };
+  return supabase.from('google_meet_drive_artifacts')
+    .update({ ignored_at: ignored ? new Date().toISOString() : null, ignored_by: ignored ? profileId : null })
+    .in('id', ids);
 }

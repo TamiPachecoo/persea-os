@@ -45,9 +45,11 @@ async function loadClientsMap() {
 // Assistants (both roles can see the team's names through team_members(),
 // since an assistant can't read profiles directly). Without it (older
 // database), the admin still reads profiles and the assistant just gets Nay.
-async function loadAssistants(profile) {
+// "Tami — Tecnologia e inovação": who she is and what she handles.
+export const assistantLabel = (a) => `${esc(a.full_name)}${a.team_area ? ` — ${esc(a.team_area)}` : ''}`;
+export async function loadAssistants(profile) {
   const { data, error } = await supabase.rpc('team_members');
-  if (!error && data) return data.filter((m) => m.role === 'assistant').map((m) => ({ id: m.id, full_name: m.full_name || 'Assistente' }));
+  if (!error && data) return data.filter((m) => m.role === 'assistant').map((m) => ({ id: m.id, full_name: m.full_name || 'Assistente', team_area: m.team_area || null }));
   if (profile.role !== 'admin') return [];
   const { data: rows } = await supabase.from('profiles').select('id, full_name').eq('role', 'assistant').order('full_name');
   return rows || [];
@@ -179,11 +181,12 @@ const blockLabel = (t) => {
   return `📅 ${a.toLocaleDateString('pt-BR', { weekday: 'short', day: 'numeric', month: 'short' }).replace('.', '')} · ${a.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}–${b.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`;
 };
 
-export async function openNewTaskModal(profile, { clientId = null, kind = 'task', forSelf = false, onSaved } = {}) {
+// title / notes / heading prefill it (e.g. Gravações → "Enviar para assistente").
+export async function openNewTaskModal(profile, { clientId = null, kind = 'task', forSelf = false, onSaved, title = '', notes = '', heading = '' } = {}) {
   const [clients, assistants] = await Promise.all([loadClientsMap(), loadAssistants(profile)]);
   const isAdmin = profile.role === 'admin';
   const { el, close } = openModal({
-    title: kind === 'question' ? 'Nova pergunta' : forSelf ? 'Minha tarefa' : isAdmin ? 'Delegar uma tarefa' : 'Nova tarefa / pergunta',
+    title: heading || (kind === 'question' ? 'Nova pergunta' : forSelf ? 'Minha tarefa' : isAdmin ? 'Delegar uma tarefa' : 'Nova tarefa / pergunta'),
     bodyHtml: `
       <form id="task-form" class="space-y-4">
         <div class="flex gap-2 flex-wrap">
@@ -192,11 +195,11 @@ export async function openNewTaskModal(profile, { clientId = null, kind = 'task'
         </div>
         <div>
           <label class="text-xs text-white/40 block mb-1">O que precisa ser feito?</label>
-          <input name="title" class="field" required maxlength="200" placeholder="${isAdmin ? 'Ex.: Enviar a Cartela de Cores da Ana até sexta' : 'Ex.: Posso enviar o Kit Digital da Ana hoje?'}" />
+          <input name="title" class="field" required maxlength="200" value="${esc(title)}" placeholder="${isAdmin ? 'Ex.: Enviar a Cartela de Cores da Ana até sexta' : 'Ex.: Posso enviar o Kit Digital da Ana hoje?'}" />
         </div>
         <div>
           <label class="text-xs text-white/40 block mb-1">Detalhes (opcional)</label>
-          <textarea name="notes" class="field" rows="3" placeholder="Links, contexto, como fazer…"></textarea>
+          <textarea name="notes" class="field" rows="${notes ? 6 : 3}" placeholder="Links, contexto, como fazer…">${esc(notes)}</textarea>
         </div>
         <div class="grid sm:grid-cols-2 gap-3">
           <div>
@@ -204,10 +207,10 @@ export async function openNewTaskModal(profile, { clientId = null, kind = 'task'
             <select name="assignee" class="field">
               ${isAdmin
                 ? `<option value="role:assistant">Assistente${assistants.length > 1 ? ' (qualquer uma)' : ''}</option>
-                   ${assistants.length > 1 ? assistants.map((a) => `<option value="id:${a.id}">${esc(a.full_name)}</option>`).join('') : ''}
+                   ${assistants.length > 1 ? assistants.map((a) => `<option value="id:${a.id}">${assistantLabel(a)}</option>`).join('') : ''}
                    <option value="role:admin" ${forSelf ? 'selected' : ''}>Para mim</option>`
                 : `<option value="role:admin">Nay</option>
-                   ${assistants.filter((a) => a.id !== profile.id).map((a) => `<option value="id:${a.id}">${esc(a.full_name)} (assistente)</option>`).join('')}
+                   ${assistants.filter((a) => a.id !== profile.id).map((a) => `<option value="id:${a.id}">${assistantLabel(a)}</option>`).join('')}
                    <option value="id:${profile.id}" ${forSelf ? 'selected' : ''}>Para mim</option>`}
             </select>
           </div>
