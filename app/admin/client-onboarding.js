@@ -667,9 +667,9 @@ function nextActionCard(nextAction) {
 async function loadInternalProfile() {
   const [{ data: summary }, note] = await Promise.all([
     supabase.from('client_profile_summary').select('*').eq('client_id', clientId).maybeSingle(),
-    isAssistant ? Promise.resolve('') : supabase.from('client_internal_notes').select('note').eq('client_id', clientId).maybeSingle().then((r) => r.data?.note || ''),
+    isAssistant ? Promise.resolve(null) : supabase.from('client_internal_notes').select('note, encounter_notes').eq('client_id', clientId).maybeSingle().then((r) => r.data),
   ]);
-  return { who: summary?.who || '', what: summary?.what || '', why: summary?.why || '', how: summary?.how || '', note };
+  return { who: summary?.who || '', what: summary?.what || '', why: summary?.why || '', how: summary?.how || '', note: note?.note || '', encounterNotes: note?.encounter_notes || {} };
 }
 
 async function saveProfileSummary(fields) {
@@ -678,9 +678,9 @@ async function saveProfileSummary(fields) {
   return error;
 }
 
-async function saveInternalNote(note) {
+async function saveInternalNote(note, encounterNotes = {}) {
   const { error } = await supabase.from('client_internal_notes')
-    .upsert({ client_id: clientId, note, updated_at: new Date().toISOString(), updated_by: profile.id }, { onConflict: 'client_id' });
+    .upsert({ client_id: clientId, note, encounter_notes: encounterNotes, updated_at: new Date().toISOString(), updated_by: profile.id }, { onConflict: 'client_id' });
   return error;
 }
 
@@ -795,12 +795,19 @@ function profileSummaryCard(c, p) {
   `, 'mb-6');
 }
 
-function internalNotesCard(p) {
+// Notas internas (Nay only): "Geral" plus one tab per encounter of this
+// student, in her order and with her encounter names (Dez 2026).
+let notesTab = 'geral';
+function internalNotesCard(p, seq = []) {
+  const tabs = [['geral', 'Geral', p.note], ...seq.map((d) => [String(d.number), `E${d.number} · ${d.name}`, p.encounterNotes?.[String(d.number)] || ''])];
+  if (!tabs.some(([k]) => k === notesTab)) notesTab = 'geral';
   return card(`
     <p class="text-sm text-white/50 mb-1">Notas Internas</p>
-    <p class="text-xs text-white/20 mb-3">Visível para Nay e para a assistente — nunca no app de quem é cliente.</p>
+    <p class="text-xs text-white/20 mb-3">Só a Nay vê — nunca no app de quem é cliente. Uma aba para cada encontro.</p>
     <form id="internal-notes-form" class="space-y-3">
-      <textarea name="note" rows="4" class="field text-sm">${p.note}</textarea>
+      <div class="os-note-tabs" role="tablist">${tabs.map(([k, label, text]) => `
+        <button type="button" role="tab" class="os-note-tab ${k === notesTab ? 'on' : ''}" data-note-tab="${k}">${escHtml(label)}${String(text || '').trim() ? ' <span class="os-note-dot" title="Tem anotações">●</span>' : ''}</button>`).join('')}</div>
+      ${tabs.map(([k, label, text]) => `<textarea name="note_${k}" rows="6" class="field text-sm" data-note-pane="${k}" ${k === notesTab ? '' : 'hidden'} placeholder="${k === 'geral' ? 'Anotações gerais sobre ela…' : `Anotações do ${escHtml(label)}…`}">${escHtml(text || '')}</textarea>`).join('')}
       <div class="flex justify-end"><button type="submit" class="btn-ghost">Salvar Notas</button></div>
     </form>
   `, 'mb-6');
@@ -3593,7 +3600,7 @@ async function render() {
 
   content.innerHTML = `
     ${osClientHeader(client, status, contract, journey)}
-    ${!isAssistant ? `<div class="os-edit-panel" data-os-panel="notes" ${internalProfile.note ? '' : 'hidden'}>${internalNotesCard(internalProfile)}</div>` : ''}
+    ${!isAssistant ? `<div class="os-edit-panel" data-os-panel="notes" ${internalProfile.note || Object.values(internalProfile.encounterNotes || {}).some((t) => String(t || '').trim()) ? '' : 'hidden'}>${internalNotesCard(internalProfile, clientSequence(encRefs.defs, client, encPlan))}</div>` : ''}
     ${osStatsStrip({ journey, state, deliverables: osDeliverables(imageProject, headerMaterials), nextMeeting })}
 
     ${tabBarHtml()}
@@ -3757,10 +3764,18 @@ async function render() {
     toast('Redes sociais atualizadas.');
     render();
   });
+  content.querySelectorAll('[data-note-tab]').forEach((b) => b.addEventListener('click', () => {
+    notesTab = b.dataset.noteTab;
+    content.querySelectorAll('[data-note-tab]').forEach((x) => x.classList.toggle('on', x === b));
+    content.querySelectorAll('[data-note-pane]').forEach((t) => { t.hidden = t.dataset.notePane !== notesTab; });
+  }));
   content.querySelector('#internal-notes-form')?.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const note = new FormData(e.target).get('note');
-    const error = await saveInternalNote(note);
+    const fd = new FormData(e.target);
+    const note = String(fd.get('note_geral') || '');
+    const encounterNotes = {};
+    for (const [k, v] of fd.entries()) { const m = k.match(/^note_(\d+)$/); if (m && String(v).trim()) encounterNotes[m[1]] = String(v); }
+    const error = await saveInternalNote(note, encounterNotes);
     if (error) { toast('Não foi possível salvar as notas.', { tone: 'error' }); return; }
     toast('Notas internas salvas.');
   });
