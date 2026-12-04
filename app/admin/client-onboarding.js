@@ -934,7 +934,7 @@ function osEncounterPlanHtml(client, refs, plan, journey) {
               <span class="os-plan-pos" data-order-pos>${i + 1}</span>
               <details class="os-plan-body">
                 <summary>
-                  <span class="os-plan-name"><b>E${d.number}</b> — ${escHtml(d.name)}${d.premium_only ? ' <span class="os-step-prem">Premium</span>' : ''}${d.led_by_role === 'assistant' ? ' <span class="os-plan-led">assistente</span>' : ''}${isCustomEncounter(d.number, refs) ? ' <span class="os-plan-custom">personalizado</span>' : ''}</span>
+                  <span class="os-plan-name"><b>E${d.number}</b> — ${escHtml(d.name)}${d.standardName ? ` <span class="os-plan-std">(padrão: ${escHtml(d.standardName)})</span>` : ''}${d.premium_only ? ' <span class="os-step-prem">Premium</span>' : ''}${d.led_by_role === 'assistant' ? ' <span class="os-plan-led">assistente</span>' : ''}${isCustomEncounter(d.number, refs) ? ' <span class="os-plan-custom">personalizado</span>' : ''}</span>
                   <span class="os-plan-status">${stLabel}${j.status === 'scheduled' && j.scheduledAt ? ` · ${formatDateTime(j.scheduledAt)}` : ''}</span>
                 </summary>
                 <div class="os-plan-detail">${offer(d)}</div>
@@ -3250,10 +3250,12 @@ async function openEncounterContentEditor(number) {
   const released = teamDeliverablesFor(number, refs).released;
   const label = (t, note = '') => `<label class="block text-sm mb-1" style="font-weight:500;">${t}</label>${note ? `<p class="text-xs mb-2" style="color:var(--muted);">${note}</p>` : ''}`;
   const { el, close } = openModal({
-    title: `E${number} — ${escHtml(def?.name || '')} · para ${firstName}`,
+    title: `E${number} — ${escHtml(def?.standardName || def?.name || '')} · para ${firstName}`,
     bodyHtml: `
       <form id="enc-content-form" class="space-y-5">
         <p class="text-xs" style="color:var(--muted);">${custom ? 'Este encontro já está personalizado para ela.' : 'Hoje este encontro segue o programa padrão.'} O que você salvar aqui vale só para ${firstName}; os outros alunos continuam no padrão. Ela vê esse conteúdo no app (sem o nome do encontro).</p>
+        <div>${label('Nome do encontro para ela (opcional)', `Ela vê “Encontro N · nome”. Em branco, ela vê só “Encontro N”. Nome padrão: ${escHtml(def?.standardName || def?.name || '')}.`)}
+          <input name="title" class="field text-sm" maxlength="80" value="${escHtml(refs.titleByNumber?.get(number) || '')}" placeholder="Ex.: Sua nova imagem" /></div>
         <div>${label('O que vamos trabalhar neste encontro')}
           <textarea name="focus" class="field text-sm" rows="4">${escHtml(encounterFocus(number, refs))}</textarea></div>
         <div>${label('Atividades do app — ela conclui antes', 'Marque as atividades que ela precisa fazer antes deste encontro.')}
@@ -3306,6 +3308,7 @@ async function openEncounterContentEditor(number) {
     e.preventDefault();
     const fd = new FormData(form);
     save({
+      title: String(fd.get('title') || '').trim(),
       focus: String(fd.get('focus') || '').trim(),
       homework: fd.getAll('hw').map(String),
       bring: fd.getAll('bring').map(String),
@@ -3488,6 +3491,8 @@ async function render() {
   const [baseEncRefs, encPlan] = await Promise.all([loadEncounterRefs(), loadPlan(clientId)]);
   // Her version of each encounter (Nay's per-student edits) over the standard.
   const encRefs = withPlan(baseEncRefs, encPlan);
+  // Her own encounter names (encounter_custom.title) everywhere on this page.
+  (journey || []).forEach((e) => { const d = encRefs.defByNumber.get(e.number); if (d?.standardName) e.name = d.name; });
   currentClient._encounter_order = encPlan?.encounter_order || null;
   encounterCtx = { refs: encRefs, plan: encPlan, activityStatus: activityStatusFromProgramState(state), journey };
   const encontros = activeTab === 'encontros' ? await loadEncontros() : null;

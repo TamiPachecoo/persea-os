@@ -22,7 +22,7 @@ import { applicableEncounters } from '../shared/journey-skips.js';
 import { GUIDE_LABELS, ENSAIO_SLUG, e3Slugs, guideLabel, guideLinks } from '../shared/image-guides.js';
 import { loadProgramState } from '../shared/program-model.js';
 import {
-  loadStudentTimeline, studentTimelineHtml, wireStudentTimeline, studentTitler,
+  loadStudentTimeline, studentTimelineHtml, wireStudentTimeline, studentTitler, studentEncounterLabel,
 } from '../shared/encounter-journey.js';
 
 // Sua linha de encontros: shared with her home page (program.js) — see
@@ -68,7 +68,7 @@ function encTrackHtml(track, items) {
         ${track.nodes.map((n, i) => `
           <button type="button" data-encounter-open="${n.def.number}" class="os-cnode os-cnode-${n.state}" style="background:none;border:0;cursor:pointer;">
             <span class="os-cnode-dot">${n.state === 'done' ? icon('check', 20) : i + 1}</span>
-            <span class="os-cnode-name">Encontro ${i + 1}</span>
+            <span class="os-cnode-name">${escText(studentEncounterLabel(i + 1, n.def.number, track.refs))}</span>
             ${dateFor(n) ? `<span class="os-cnode-date">${dateFor(n)}</span>` : ''}
           </button>`).join('')}
       </div>
@@ -565,7 +565,7 @@ async function render() {
     usesJourney ? supabase.from('encounter_defs').select('number, name, phase, premium_only').order('number') : Promise.resolve({ data: [] }),
   ]);
   const track = await loadStudentTrack(items);
-  if (track) tt = studentTitler(track.nodes);
+  if (track) tt = studentTitler(track.nodes, track.refs);
   const encounterRequestsHtml = await renderEncounterRequestsCardReal();
   const planned = applicableEncounters(encounterDefs || [], __clientCtx.client);
   const recordingByAgendaId = new Map((recordingRows || []).map((r) => [r.agenda_item_id, r]));

@@ -83,6 +83,9 @@ export async function savePlan(clientId, { encounterOrder, currentEncounter }, p
 //   homework — app activities she finishes before it (slugs)
 //   bring    — anything else she must prepare/bring (free text lines)
 //   released — what Nay hands her there (free text lines)
+//   title    — her own name for the encounter (Dez 2026): the team sees it
+//              in place of the standard name; the student sees
+//              "Encontro 2 · <title>" (standard names stay hidden from her)
 // A missing key means the standard program content. withPlan(refs, plan)
 // returns refs with her overrides applied, so every reader of refs
 // (homeworkFor, teamDeliverablesFor, the timelines) follows her version.
@@ -98,16 +101,25 @@ export function withPlan(refs, plan) {
   const releasedByNumber = new Map();
   const focusByNumber = new Map();
   const bringByNumber = new Map();
+  const titleByNumber = new Map();
   keys.forEach((k) => {
     const n = Number(k); const c = custom[k];
+    if (String(c.title || '').trim()) titleByNumber.set(n, String(c.title).trim());
     if (Array.isArray(c.homework)) homeworkByNumber.set(n, c.homework);
     if (Array.isArray(c.released)) releasedByNumber.set(n, c.released.filter(Boolean));
     if (Array.isArray(c.bring)) bringByNumber.set(n, c.bring.filter(Boolean));
     if (String(c.focus || '').trim()) focusByNumber.set(n, String(c.focus).trim());
   });
-  return { ...refs, homeworkByNumber, releasedByNumber, focusByNumber, bringByNumber, customNumbers: new Set(keys.map(Number)) };
+  const named = (d) => (titleByNumber.has(d.number) ? { ...d, name: titleByNumber.get(d.number), standardName: d.name } : d);
+  const defs = refs.defs.map(named);
+  return { ...refs, defs, defByNumber: new Map(defs.map((d) => [d.number, d])), homeworkByNumber, releasedByNumber, focusByNumber, bringByNumber, titleByNumber, customNumbers: new Set(keys.map(Number)) };
 }
 export const isCustomEncounter = (number, refs) => !!refs?.customNumbers?.has(number);
+// What the student reads: "Encontro 2", or "Encontro 2 · <Nay's name>".
+export const studentEncounterLabel = (pos, number, refs) => {
+  const t = refs?.titleByNumber?.get(number);
+  return t ? `Encontro ${pos} · ${t}` : `Encontro ${pos}`;
+};
 export const encounterFocus = (number, refs) => refs?.focusByNumber?.get(number) || refs?.defByNumber?.get(number)?.purpose || '';
 export const encounterBring = (number, refs) => refs?.bringByNumber?.get(number) || [];
 export async function saveEncounterCustom(clientId, plan, number, content, profileId) {
@@ -274,7 +286,7 @@ export function encounterDetailHtml({ def, homework, deliverables, audience = 'a
 
 // One student's horizontal track (her own order). nodes: [{def, state,
 // hw:{done,total}}], state ∈ done|current|upcoming.
-export function studentTrackHtml(nodes, { title = 'Linha dos encontros', subtitle = '', student = false } = {}) {
+export function studentTrackHtml(nodes, { title = 'Linha dos encontros', subtitle = '', student = false, refs = null } = {}) {
   if (!nodes.length) return '';
   const cur = nodes.findIndex((n) => n.state === 'current');
   const fill = nodes.length > 1 ? (Math.max(0, cur === -1 ? nodes.length - 1 : cur) / (nodes.length - 1)) * 88 : 0;
@@ -293,7 +305,7 @@ export function studentTrackHtml(nodes, { title = 'Linha dos encontros', subtitl
           return `
             <button type="button" data-encounter-open="${n.def.number}" class="phase-node ${cls}" style="cursor:pointer;">
               <div class="phase-dot" style="${n.state === 'upcoming' ? 'opacity:.8;' : ''}">${n.state === 'done' ? '&#10003;' : student ? nodes.indexOf(n) + 1 : `E${n.def.number}`}</div>
-              <div class="phase-label">${student ? `Encontro ${nodes.indexOf(n) + 1}` : esc(n.def.name)}${hw ? `<br/>${hw}` : ''}</div>
+              <div class="phase-label">${student ? esc(studentEncounterLabel(nodes.indexOf(n) + 1, n.def.number, refs)) : esc(n.def.name)}${hw ? `<br/>${hw}` : ''}</div>
             </button>`;
         }).join('')}
       </div>
@@ -306,14 +318,14 @@ export function studentTrackHtml(nodes, { title = 'Linha dos encontros', subtitl
 // them only as "Encontro 1, 2, 3…" in HER order — never E-numbers or names.
 // studentTitler(nodes) rewrites a meeting title such as "E3 — Imagem e
 // Estratégia" to "Encontro 2" when E3 is her second encounter.
-export function studentTitler(nodes) {
+export function studentTitler(nodes, refs = null) {
   const pos = new Map((nodes || []).map((n, i) => [n.def.number, i + 1]));
   return (title) => {
     const t = String(title || '');
     const m = t.match(/^\s*E(\d+)\b(\s*[—–-][^·|]*)?/i);
     if (!m) return t;
     const p = pos.get(Number(m[1]));
-    return t.replace(m[0], p ? `Encontro ${p}` : 'Encontro').trim();
+    return t.replace(m[0], p ? studentEncounterLabel(p, Number(m[1]), refs) : 'Encontro').trim();
   };
 }
 
@@ -376,7 +388,7 @@ function timelineItemHtml(n, refs, extra = null, pos = null) {
         <div class="flex items-center gap-2 min-w-0">
           <span class="enc-tl-dot">${n.state === 'done' ? '✓' : pos}</span>
           <div class="min-w-0">
-            <p class="text-sm font-medium">Encontro ${pos}</p>
+            <p class="text-sm font-medium">${esc(studentEncounterLabel(pos, n.def.number, refs))}</p>
             <p class="text-xs" style="color:${isCurrent ? 'var(--gold)' : 'var(--muted)'};">${STATE_LABEL[n.state]} · ${summary}${extra?.flags?.length ? ` · ${extra.flags.join(' · ')}` : ''}</p>
           </div>
         </div>
@@ -413,7 +425,7 @@ export function studentTimelineHtml(track, { title = 'Sua linha de encontros', e
     </section>`;
   }
   return `
-    ${studentTrackHtml(track.nodes.map(({ def, state, hw }) => ({ def, state, hw })), { title, student: true, subtitle: cur ? `Agora: Encontro ${curPos} de ${track.nodes.length}` : 'Todos os encontros concluídos' })}
+    ${studentTrackHtml(track.nodes.map(({ def, state, hw }) => ({ def, state, hw })), { title, student: true, refs: track.refs, subtitle: cur ? `Agora: Encontro ${curPos} de ${track.nodes.length}` : 'Todos os encontros concluídos' })}
     <div class="card mb-6 enc-timeline">
       <p class="text-xs uppercase mb-2" style="color:var(--gold);letter-spacing:.1em;">Antes do seu próximo encontro</p>
       ${nextNote}

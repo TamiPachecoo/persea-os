@@ -14,7 +14,7 @@
 import { getCurrentClientContext } from '../shared/client-context.js';
 import { renderShell, card, progressBar, toast, formatDate, formatDateTime, initClientSwitcher, isValidHttpUrl, externalLinkAttrs, renderPhaseTracker, wirePhaseTrackerNav } from '../shared/ui.js';
 import { loadProgramState, loadNextMeeting } from '../shared/program-model.js';
-import { loadStudentTimeline, studentTimelineHtml, wireStudentTimeline, studentTitler } from '../shared/encounter-journey.js';
+import { loadStudentTimeline, studentTimelineHtml, wireStudentTimeline, studentTitler, studentEncounterLabel } from '../shared/encounter-journey.js';
 import { supabase } from '../shared/supabase-client.js';
 import { icon } from '../shared/icons.js';
 import { isProductionEnvironment } from '../shared/environment.js';
@@ -325,7 +325,7 @@ async function renderJourneyHome({ state, nextMeeting, timeline, programDef }) {
     supabase.from('agenda_items').select('*').eq('related_student_id', clientId).order('item_date'),
   ]);
   const meetings = (meetingsRaw || []).filter((m) => m.status !== 'cancelled' && ['individual_meeting', 'class', 'checkpoint', 'group_meeting', 'online_event', 'photo_review'].includes(m.type));
-  tt = studentTitler(timeline.nodes);
+  tt = studentTitler(timeline.nodes, timeline.refs);
   const generated = await loadGenerated(meetings);
   const months = MONTHS[contract?.duration] || programDef.duration_months || null;
   const start = contract?.signed_file_uploaded_at || contract?.created_at || null;
@@ -366,7 +366,7 @@ async function renderJourneyHome({ state, nextMeeting, timeline, programDef }) {
           const date = n.state === 'done' ? m?.item_date : m && m.status === 'upcoming' ? m.item_date : null;
           return `<a href="encontros.html" class="os-cnode os-cnode-${n.state}">
             <span class="os-cnode-dot">${n.state === 'done' ? icon('check', 20) : nodes.indexOf(n) + 1}</span>
-            <span class="os-cnode-name">Encontro ${nodes.indexOf(n) + 1}</span>
+            <span class="os-cnode-name">${esc(studentEncounterLabel(nodes.indexOf(n) + 1, n.def.number, timeline.refs))}</span>
             ${date ? `<span class="os-cnode-date">${fmtDay(date)}</span>` : ''}
           </a>`;
         }).join('')}
