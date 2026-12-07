@@ -2235,7 +2235,7 @@ const ENC_FILE_LABEL = { recording: '🎥 Gravação', transcript: '📝 Transcr
 // next to them. RLS already lets the assistant write E3 meetings
 // (agenda_items_assistant_led_update).
 async function loadE3Meetings() {
-  const { data } = await supabase.from('agenda_items').select('id, title, type, status, item_date, online_link, assigned_to, shared_notes, shared_links, shared_files, shared_updated_at')
+  const { data } = await supabase.from('agenda_items').select('id, title, type, status, item_date, online_link, assigned_to, related_student_id, shared_notes, shared_links, shared_files, shared_updated_at')
     .eq('related_student_id', clientId).in('type', ENC_MEETING_TYPES).neq('status', 'cancelled').order('item_date', { ascending: false });
   const meetings = (data || []).filter((m) => encounterNumber(m.title) === 3);
   const paths = meetings.flatMap((m) => (m.shared_files || []).map((f) => f.path));
@@ -2263,7 +2263,7 @@ function e3CombinadosCard(e3) {
 
 async function loadEncontros() {
   const [{ data: meetings }, { artifacts: mine }, { artifacts: unlinked }] = await Promise.all([
-    supabase.from('agenda_items').select('id, title, type, status, item_date, online_link, assigned_to, shared_notes, shared_links, shared_files, shared_updated_at').eq('related_student_id', clientId)
+    supabase.from('agenda_items').select('id, title, type, status, item_date, online_link, assigned_to, related_student_id, shared_notes, shared_links, shared_files, shared_updated_at').eq('related_student_id', clientId)
       .in('type', ENC_MEETING_TYPES).order('item_date', { ascending: false }),
     loadArtifactsForClient(clientId),
     loadUnlinkedArtifacts(),
@@ -2444,7 +2444,10 @@ function sessionPickerHtml(meetingId, sessions) {
 // Also the meetings of encounters the assistant leads (E3 — see
 // encounter_defs.led_by_role), even when booked on Nay's agenda.
 const assistantLedEncounter = (m) => !!encounterCtx?.refs?.defByNumber.get(encounterNumber(m.title))?.led_by_role?.startsWith('assistant');
-const canEditMeeting = (m) => !isAssistant || m.assigned_to === 'assistant' || assistantLedEncounter(m);
+// Dez 2026: the assistant adds combinados (notes, links, files) to every
+// student meeting. On Nay's meetings only those fields — the database
+// (agenda_assistant_combinados_guard) keeps date, title and link as they are.
+const canEditMeeting = (m) => !isAssistant || !!m.related_student_id || m.assigned_to === 'assistant' || assistantLedEncounter(m);
 // Photos and documents for the meeting: private bucket, one folder per
 // student and meeting (<client>/<meeting>/...), the student can only read
 // her own folder (see migration meeting_shared_files).
