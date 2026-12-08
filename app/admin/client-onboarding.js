@@ -3382,11 +3382,15 @@ function profileEditCard(c, partyInfo) {
     </form>
     <p class="text-xs text-white/30 mt-1 mb-5">Vale para mensagens, convites e cadastro.${c.access_status === 'created' ? ' O e-mail de login no app continua o antigo; se ela precisar entrar com o novo, me avise.' : ''}</p>
     <p class="text-sm text-white/50 mb-3">Foto e redes sociais</p>
+    <div class="flex items-center gap-3 flex-wrap mb-2">
+      ${isValidHttpUrl(c.photo_url) ? `<img src="${escHtml(c.photo_url)}" alt="" style="width:56px;height:56px;border-radius:50%;object-fit:cover;border:1px solid var(--line);" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'text-xs',style:'color:var(--terracotta)',textContent:'A foto atual não abre (link expirado) — envie de novo.'}))" />` : ''}
+      <label class="btn-primary" style="padding:9px 16px;font-size:12.5px;cursor:pointer;">📷 Enviar foto<input type="file" accept="image/*" data-photo-upload hidden /></label>
+    </div>
     <form id="photo-form" class="flex items-center gap-2 flex-wrap">
-      <input name="photo_url" class="field text-sm" style="max-width:380px;" placeholder="Link da foto de perfil" value="${c.photo_url || ''}" />
-      <button type="submit" class="btn-ghost">Salvar</button>
+      <input name="photo_url" class="field text-sm" style="max-width:380px;" placeholder="Ou cole o link de uma imagem" value="" />
+      <button type="submit" class="btn-ghost">Salvar link</button>
     </form>
-    <p class="text-xs text-white/30 mt-1">Link direto para a imagem (não uma página). Aparece aqui, na lista de clientes e no topo do app dela.</p>
+    <p class="text-xs text-white/30 mt-1">A foto fica guardada no PERSEA (links do Instagram expiram em poucos dias). Aparece aqui, na lista de clientes e no app dela.</p>
     <form id="social-links-form" class="flex items-center gap-2 mt-3 flex-wrap">
       <input name="instagram_url" class="field text-sm" style="max-width:260px;" placeholder="Link do Instagram" value="${c.instagram_url || ''}" />
       <input name="linkedin_url" class="field text-sm" style="max-width:260px;" placeholder="Link do LinkedIn" value="${c.linkedin_url || ''}" />
@@ -3754,11 +3758,32 @@ async function render() {
       render();
     });
   });
+  // Profile photo (Dez 2026): stored on PERSEA's own storage (client-photos),
+  // never as an Instagram link — those expire and phones refuse to show them.
+  content.querySelector('[data-photo-upload]')?.addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!/^image\//.test(file.type)) { toast('Escolha um arquivo de imagem.', { tone: 'error' }); return; }
+    if (file.size > 5 * 1024 * 1024) { toast('A foto passa de 5 MB.', { tone: 'error' }); return; }
+    const ext = ((file.name.match(/\.([a-z0-9]{2,5})$/i) || [])[1] || 'jpg').toLowerCase();
+    const path = `${clientId}/${crypto.randomUUID()}.${ext}`;
+    toast('Enviando foto…');
+    const { error: upErr } = await supabase.storage.from('client-photos').upload(path, file, { contentType: file.type, upsert: false });
+    if (upErr) { toast(`Não foi possível enviar: ${upErr.message}`, { tone: 'error' }); return; }
+    const { data: pub } = supabase.storage.from('client-photos').getPublicUrl(path);
+    const { error } = await supabase.from('clients').update({ photo_url: pub.publicUrl }).eq('id', clientId);
+    if (error) { toast('Foto enviada, mas não foi possível salvar no cadastro.', { tone: 'error' }); return; }
+    toast('Foto atualizada.');
+    render();
+  });
   content.querySelector('#photo-form')?.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const url = new FormData(e.target).get('photo_url').trim();
-    const { error } = await supabase.from('clients').update({ photo_url: url || null }).eq('id', clientId);
-    if (error) { toast('Não foi possível salvar a foto.', { tone: 'error' }); return; }
+    const url = String(new FormData(e.target).get('photo_url') || '').trim();
+    if (!url) return;
+    const btn = e.target.querySelector('[type=submit]'); btn.disabled = true;
+    const { data, error } = await supabase.functions.invoke('client-photo-import', { body: { client_id: clientId, url } });
+    btn.disabled = false;
+    if (error || data?.error) { toast(`Não foi possível usar esse link: ${await functionErrorMessage(data, error)}. Baixe a foto e use "Enviar foto".`, { tone: 'error' }); return; }
     toast('Foto atualizada.');
     render();
   });

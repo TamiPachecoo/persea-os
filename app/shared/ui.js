@@ -539,6 +539,9 @@ function clientOsShell({ active, program }) {
   const photo = c && isValidHttpUrl(c.photo_url)
     ? `<span class="os-avatar" style="width:64px;height:64px;"><img src="${c.photo_url}" alt="" onerror="this.parentNode.textContent='${ini}'"></span>`
     : `<span class="os-avatar" style="width:64px;height:64px;font-size:22px;">${ini}</span>`;
+  // She can change her own photo by tapping it (not while the team views as her).
+  const canPhoto = c && !shellViewAs;
+  const photoPick = (inner, extra = '') => (canPhoto ? `<label class="os-photo-pick ${extra}" title="Trocar minha foto">${inner}<input type="file" accept="image/*" data-my-photo hidden></label>` : inner);
   const isActive = (href) => (href.includes('#') ? false : active === href);
   setTimeout(() => {
     // Pendências badge: her homework still open up to her current encounter.
@@ -557,7 +560,7 @@ function clientOsShell({ active, program }) {
     <div class="app-shell os-client-shell">
       <aside class="os-side os-cside">
         <a href="program.html" class="os-cbrand">${PERSEA_EMBLEM}<span>PERSEA</span></a>
-        ${c ? `<div class="os-cprofile">${photo}<div class="min-w-0"><p class="os-cprofile-name">${String(c.full_name || '').replace(/</g, '&lt;')}</p><p class="os-cprofile-sub">Meu Espaço PERSEA</p></div></div>` : ''}
+        ${c ? `<div class="os-cprofile">${photoPick(`${photo}<span class="os-photo-cam" aria-hidden="true">📷</span>`)}<div class="min-w-0"><p class="os-cprofile-name">${String(c.full_name || '').replace(/</g, '&lt;')}</p><p class="os-cprofile-sub">Meu Espaço PERSEA</p></div></div>` : ''}
         <nav class="os-cnav">
           ${CLIENT_OS_NAV.map(([href, label, ic]) => `
             <a href="${href}" class="os-cnav-link ${isActive(href) ? 'active' : ''}">${icon(ic, 21)}<span>${label}</span>${ic === 'checkSquare' ? '<b class="os-cnav-badge" data-os-pend-badge hidden></b>' : ''}</a>`).join('')}
@@ -570,7 +573,9 @@ function clientOsShell({ active, program }) {
           <a href="program.html" class="os-cbrand os-cbrand-mobile">${PERSEA_EMBLEM.replaceAll('persea-mark-g', 'persea-mark-g2')}<span>PERSEA</span></a>
           <div class="os-top-actions">
             <a href="program.html#pendencias" class="os-icon-btn os-bell" title="Suas pendências">${icon('bell', 21)}<i class="os-bell-dot" data-os-pend-badge hidden></i></a>
-            <span class="os-me" title="${String(c?.full_name || '').replace(/"/g, '&quot;')}">${first ? first[0].toUpperCase() : ''}</span>
+            ${photoPick(c && isValidHttpUrl(c.photo_url)
+              ? `<span class="os-me" title="Trocar minha foto" style="padding:0;overflow:hidden;"><img src="${c.photo_url}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:50%;" onerror="this.replaceWith('${first ? first[0].toUpperCase() : ''}')"></span>`
+              : `<span class="os-me" title="${String(c?.full_name || '').replace(/"/g, '&quot;')}">${first ? first[0].toUpperCase() : ''}</span>`)}
           </div>
         </div>
         <main class="os-main os-cmain-in has-mobile-tab-bar">
@@ -1468,3 +1473,27 @@ export function animateCount(el, target, { duration = 1100, suffix = '' } = {}) 
   }
   requestAnimationFrame(tick);
 }
+
+
+// Student changes her own profile photo (Dez 2026): upload to her folder in
+// client-photos, then point clients.photo_url at it (the database only lets
+// her set a photo from her own folder).
+document.addEventListener('change', async (e) => {
+  const input = e.target.closest?.('[data-my-photo]');
+  if (!input || !shellClient) return;
+  const file = input.files?.[0];
+  if (!file) return;
+  if (!/^image\//.test(file.type)) { toast('Escolha um arquivo de imagem.', { tone: 'error' }); return; }
+  if (file.size > 5 * 1024 * 1024) { toast('A foto passa de 5 MB. Escolha uma menor.', { tone: 'error' }); return; }
+  const { supabase } = await import('./supabase-client.js');
+  const ext = ((file.name.match(/\.([a-z0-9]{2,5})$/i) || [])[1] || 'jpg').toLowerCase();
+  const path = `${shellClient.id}/${crypto.randomUUID()}.${ext}`;
+  toast('Enviando sua foto…');
+  const { error: upErr } = await supabase.storage.from('client-photos').upload(path, file, { contentType: file.type, upsert: false });
+  if (upErr) { toast('Não foi possível enviar a foto agora.', { tone: 'error' }); return; }
+  const { data: pub } = supabase.storage.from('client-photos').getPublicUrl(path);
+  const { error } = await supabase.from('clients').update({ photo_url: pub.publicUrl }).eq('id', shellClient.id);
+  if (error) { toast('Não foi possível salvar a foto.', { tone: 'error' }); return; }
+  toast('Foto atualizada!');
+  setTimeout(() => location.reload(), 700);
+});
