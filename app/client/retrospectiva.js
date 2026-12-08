@@ -10,6 +10,9 @@ import { RETRO_SECTIONS, RETRO_QUESTIONS, isOptional } from '../shared/retrospec
 const ctx = await getCurrentClientContext('../login.html', { page: 'retrospectiva' });
 if (!ctx) throw new Error('not authorized');
 const clientId = ctx.clientId;
+// The team viewing as the student (?ver_como=) only reads: the database lets
+// only the student herself start or answer one, so show a read-only preview.
+const viewAs = !!ctx.viewAs;
 const first = String(ctx.client?.full_name || '').trim().split(/\s+/)[0] || '';
 document.body.innerHTML = renderShell({ role: 'client', program: ctx.client?.program_slug, active: 'program.html', title: 'Retrospectiva' });
 initClientSwitcher();
@@ -68,10 +71,11 @@ function formView() {
         ${RETRO_SECTIONS.map((s, i) => `
           <div class="retro-sec"><p class="retro-step">${i + 1} de ${RETRO_SECTIONS.length}</p><h2 class="os-serif">${esc(s.title)}</h2>${s.intro ? `<p class="retro-intro">${esc(s.intro)}</p>` : ''}
             ${s.questions.map((q) => questionHtml(q, a)).join('')}</div>`).join('')}
-        <div class="retro-foot"><span data-saved class="retro-saved"></span><button type="submit" class="btn-primary">Enviar minha retrospectiva ✦</button></div>
+        ${viewAs ? '<p class="retro-saved" style="margin-top:14px;">Visualização da equipe: só a aluna pode responder e enviar.</p>' : '<div class="retro-foot"><span data-saved class="retro-saved"></span><button type="submit" class="btn-primary">Enviar minha retrospectiva ✦</button></div>'}
       </form>
     </section>`;
   const form = content.querySelector('#retro-form');
+  if (viewAs) { form.querySelectorAll('input, textarea').forEach((i) => { i.disabled = true; }); form.addEventListener('submit', (e) => e.preventDefault()); return; }
   form.addEventListener('input', () => queueSave(form));
   form.addEventListener('change', () => queueSave(form));
   form.addEventListener('submit', async (e) => {
@@ -94,7 +98,7 @@ function formView() {
 function doneView(justSent = false) {
   const last = rows.find((r) => r.status === 'submitted');
   const a = last?.answers || {};
-  const canStart = !last || Date.now() - new Date(last.submitted_at).getTime() > 30 * 86400e3;
+  const canStart = !viewAs && (!last || Date.now() - new Date(last.submitted_at).getTime() > 30 * 86400e3);
   content.innerHTML = `
     <a href="program.html" class="btn-text mb-5 inline-block">&larr; Minha Jornada</a>
     <section class="os-paper retro">
@@ -122,5 +126,6 @@ async function start() {
 
 await load();
 if (current) formView();
+else if (viewAs && !rows.length) { current = { answers: {} }; formView(); }
 else if (!rows.length) await start();
 else doneView();
