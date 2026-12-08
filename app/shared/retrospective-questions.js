@@ -11,7 +11,7 @@ export const RETRO_SECTIONS = [
   {
     key: 'inicio',
     title: 'De onde você partiu',
-    intro: 'Vamos começar lembrando do ponto de partida. Quanto mais sincera você for, mais bonito fica ver o caminho.',
+    intro: 'Vamos começar pelo ponto de partida. Quanto mais sincera você for, mais clara fica a sua evolução.',
     questions: [
       { key: 'negocio_antes', type: 'textarea', label: 'Quando você começou na PERSEA, como você descreveria o seu negócio em poucas palavras?', placeholder: 'Ex.: atendia poucas clientes, sem saber bem como me apresentar…' },
       { key: 'desejo_inicial', type: 'textarea', label: 'Qual era o seu maior desejo ao entrar no programa?' },
@@ -19,7 +19,7 @@ export const RETRO_SECTIONS = [
   },
   {
     key: 'conquistas',
-    title: 'O que já floresceu',
+    title: 'Suas conquistas',
     intro: 'Toda evolução conta, das grandes às mais sutis.',
     questions: [
       { key: 'orgulho', type: 'textarea', label: 'Do que você mais se orgulha desde que começou?', placeholder: 'Pode ser um resultado, uma atitude nova, uma conversa que ficou mais leve…' },

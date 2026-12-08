@@ -4,7 +4,7 @@
 -- shows where Nay assigns it and never counts in phase progress.
 insert into public.program_activities (slug, title, activity_type, display_order, description, route)
 values ('retrospective', 'Retrospectiva da jornada', 'survey', 90,
-        'Um olhar para tudo o que você já construiu até aqui: de onde partiu, o que já floresceu e o que vem pela frente.',
+        'Revisite a sua jornada: de onde você partiu, suas conquistas até aqui e o que vem pela frente.',
         'retrospectiva.html')
 on conflict (slug) do update set title = excluded.title, description = excluded.description, route = excluded.route;
 

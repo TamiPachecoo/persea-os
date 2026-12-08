@@ -63,7 +63,7 @@ function formView() {
     <a href="program.html" class="btn-text mb-5 inline-block">&larr; Minha Jornada</a>
     <section class="os-paper retro">
       <h1 class="os-paper-title os-serif">Retrospectiva da jornada</h1>
-      <p class="os-paper-sub">${first ? `${esc(first)}, este` : 'Este'} é um momento para olhar com carinho para tudo o que você já construiu. Não existe resposta certa: conte como você se sente, com sinceridade. Leva uns 8 minutos e salva sozinha, então você pode parar e voltar depois.</p>
+      <p class="os-paper-sub">${first ? `${esc(first)}, este` : 'Este'} é um momento para revisitar a sua jornada e tudo o que você já construiu. Não existe resposta certa: conte como você se sente, com sinceridade. Leva uns 8 minutos e salva sozinha, então você pode parar e voltar depois.</p>
       <form id="retro-form">
         ${RETRO_SECTIONS.map((s, i) => `
           <div class="retro-sec"><p class="retro-step">${i + 1} de ${RETRO_SECTIONS.length}</p><h2 class="os-serif">${esc(s.title)}</h2>${s.intro ? `<p class="retro-intro">${esc(s.intro)}</p>` : ''}
@@ -99,14 +99,14 @@ function doneView(justSent = false) {
     <a href="program.html" class="btn-text mb-5 inline-block">&larr; Minha Jornada</a>
     <section class="os-paper retro">
       ${last ? `
-        <p class="retro-step">${justSent ? 'Recebido com carinho' : `Enviada em ${formatDate(last.submitted_at)}`}</p>
+        <p class="retro-step">${justSent ? 'Retrospectiva recebida' : `Enviada em ${formatDate(last.submitted_at)}`}</p>
         <h1 class="os-paper-title os-serif">${justSent ? `Obrigada${first ? `, ${esc(first)}` : ''}! ✦` : 'Sua retrospectiva'}</h1>
-        <p class="os-paper-sub">Olha só quanta coisa já floresceu. A Nay vai ler tudo com atenção para seguir ajustando a jornada para você.</p>
+        <p class="os-paper-sub">Estas são as conquistas que você destacou. A Nay vai ler tudo com atenção para seguir ajustando a jornada para você.</p>
         ${(a.mudancas || []).length ? `<p class="retro-q">Mudanças que você já percebe</p><div class="retro-chips is-static">${a.mudancas.map((m) => `<span>${esc(m)}</span>`).join('')}</div>` : ''}
         ${a.orgulho ? `<p class="retro-q">Do que você se orgulha</p><blockquote class="retro-quote">${esc(a.orgulho)}</blockquote>` : ''}
         ${a.proxima_conquista ? `<p class="retro-q">Sua próxima conquista</p><blockquote class="retro-quote">${esc(a.proxima_conquista)}</blockquote>` : ''}
         ${rows.filter((r) => r.status === 'submitted').length > 1 ? `<p class="retro-q">Suas retrospectivas</p><ul class="retro-hist">${rows.filter((r) => r.status === 'submitted').map((r) => `<li>${formatDate(r.submitted_at)}${r.answers?.palavra ? ` · “${esc(r.answers.palavra)}”` : ''}</li>`).join('')}</ul>` : ''}
-      ` : `<h1 class="os-paper-title os-serif">Retrospectiva da jornada</h1><p class="os-paper-sub">Um olhar para tudo o que você já construiu até aqui: de onde partiu, o que já floresceu e o que vem pela frente.</p>`}
+      ` : `<h1 class="os-paper-title os-serif">Retrospectiva da jornada</h1><p class="os-paper-sub">Revisite a sua jornada: de onde você partiu, suas conquistas até aqui e o que vem pela frente.</p>`}
       ${canStart ? `<button type="button" class="btn-primary" id="start" style="margin-top:14px;">${last ? 'Fazer uma nova retrospectiva' : 'Começar minha retrospectiva'}</button>` : ''}
     </section>`;
   content.querySelector('#start')?.addEventListener('click', start);
