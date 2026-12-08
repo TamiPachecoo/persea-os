@@ -1,0 +1,457 @@
+<!doctype html>
+<html lang="pt-BR" class="gate">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="robots" content="noindex, nofollow" />
+<link rel="icon" href="../shared/assets/icons/favicon-32.png">
+<!-- Rede PERSEA — SANDBOX de demonstração (Dez 2026). Página separada,
+     só para a equipe (admin/assistente) testar a ideia: dados fictícios,
+     tudo fica no navegador de quem testa, nenhuma ligação com o banco. -->
+<title>Rede PERSEA — sandbox</title>
+
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;600;700&family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday — a playful members' club inside PERSEA
+   IDEA the deck of member cards at a business club: you take a card, keep it or pass it on
+   PICTURE the live card stack (Descobrir) — large, draggable, the first thing on screen
+   COLOUR PERSEA warm brown shell #1a120c, cream paper #f4ebdd, gold #d6a866, terracotta #c4785c for matches
+   TYPE Playfair Display + Poppins (the app's own pair)
+   LAYOUT laptop: tabs left of a two-column board (deck + live movement); phone: tabs on top, deck, then movement */
+:root{color-scheme:dark;--bg:#1a120c;--bg2:#241811;--ink:#f3e6d3;--mut:#b9a58d;--paper:#f4ebdd;--pink:#2a1d14;--pmut:#7a6650;--gold:#d6a866;--gold2:#b8864e;--terra:#c4785c;--sage:#8fae8b;--line:rgba(243,230,211,.12);--pline:rgba(42,29,20,.14)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:radial-gradient(1200px 600px at 80% -10%,#3a2516 0,transparent 60%),var(--bg);color:var(--ink);font:15px/1.55 Poppins,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+.wrap{max-width:1240px;margin:0 auto;padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
+.top{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding-block:18px 10px}
+.brand{font-family:'Playfair Display',serif;font-size:22px;letter-spacing:.08em;color:var(--gold)}
+.brand small{display:block;font-family:Poppins;font-size:12px;letter-spacing:0;color:var(--mut)}
+.sp{flex:1}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:7px 14px;border-radius:999px;border:1px solid var(--line);background:rgba(243,230,211,.05);font-size:13px;white-space:nowrap}
+.pts{color:var(--gold);font-weight:600}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:3px}
+.seg button{border:0;background:none;padding:6px 12px;border-radius:999px;font-size:13px;color:var(--mut)}
+.seg button.on{background:var(--gold);color:#22160d;font-weight:600}
+.ghost{border:1px solid var(--line);background:none;border-radius:999px;padding:7px 12px;font-size:12.5px;color:var(--mut)}
+.note{font-size:12.5px;color:var(--mut);margin:0 0 14px}
+.tabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:4px;margin-bottom:16px}
+.tabs button{flex:none;border:1px solid var(--line);background:rgba(243,230,211,.04);border-radius:12px;padding:9px 16px;color:var(--mut);font-size:14px}
+.tabs button.on{border-color:var(--gold);color:var(--ink);background:rgba(214,168,102,.14)}
+.tabs b{display:inline-block;min-width:18px;margin-left:6px;padding:0 5px;border-radius:9px;background:var(--terra);color:#fff;font-size:11px}
+.board{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:20px;padding-bottom:40px}
+.paper{background:var(--paper);color:var(--pink);border-radius:20px;padding:22px;box-shadow:0 20px 50px -25px rgba(0,0,0,.7)}
+.paper h2{font-family:'Playfair Display',serif;font-size:28px;line-height:1.1;margin:0 0 4px;letter-spacing:-.01em}
+.paper .sub{color:var(--pmut);font-size:13.5px;margin:0 0 16px}
+.side{display:flex;flex-direction:column;gap:16px}
+.box{border:1px solid var(--line);border-radius:18px;padding:16px;background:rgba(243,230,211,.03)}
+.box h3{font-family:'Playfair Display',serif;font-size:18px;margin:0 0 10px;color:var(--ink)}
+.feed{display:flex;flex-direction:column;gap:8px;max-height:420px;overflow:auto}
+.ev{display:flex;gap:10px;align-items:flex-start;font-size:13px;color:var(--mut);animation:in .5s ease}
+.ev b{color:var(--ink);font-weight:500}
+.ev i{font-style:normal;color:var(--gold);flex:none}
+@keyframes in{from{opacity:0;transform:translateY(-6px)}}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.stat{text-align:center;padding:10px 4px;border-radius:12px;background:rgba(243,230,211,.05)}
+.stat strong{display:block;font-family:'Playfair Display',serif;font-size:24px;color:var(--gold)}
+.stat span{font-size:11.5px;color:var(--mut)}
+/* deck */
+.deck{position:relative;height:min(560px,70vh);min-height:470px;max-width:420px;margin:0 auto}
+.card{position:absolute;inset:0;border-radius:22px;background:#fff;color:var(--pink);box-shadow:0 18px 40px -18px rgba(42,29,20,.55);overflow:hidden;display:flex;flex-direction:column;touch-action:none;user-select:none;transition:transform .35s ease,opacity .35s}
+.card.back{transform:scale(.95) translateY(14px);opacity:.75}
+.card.drag{transition:none}
+.cv{height:56%;position:relative;display:flex;align-items:flex-end;padding:16px;color:#fff}
+.cv svg{position:absolute;inset:0;width:100%;height:100%}
+.cvimg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 30%}
+.cv .shade{position:absolute;inset:0;background:linear-gradient(180deg,transparent 45%,rgba(20,12,6,.72))}
+.av svg{width:100%;height:100%;display:block}
+.cv .nm{position:relative;font-family:'Playfair Display',serif;font-size:28px;line-height:1.05}
+.cv .nm small{display:block;font-family:Poppins;font-size:13px;opacity:.9}
+.cb{padding:14px 16px;overflow:auto;flex:1;font-size:13.5px}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}
+.tag{font-size:12px;padding:3px 10px;border-radius:999px;background:rgba(214,168,102,.22);color:#6d4a22}
+.tag.alt{background:rgba(143,174,139,.25);color:#3f5c3b}
+.lbl{font-size:11.5px;color:var(--pmut);margin:8px 0 2px}
+.stamp{position:absolute;top:22px;padding:6px 14px;border:3px solid;border-radius:10px;font-weight:700;font-size:20px;opacity:0;transform:rotate(-12deg)}
+.stamp.yes{left:18px;color:var(--sage);border-color:var(--sage)}
+.stamp.no{right:18px;color:var(--terra);border-color:var(--terra);transform:rotate(12deg)}
+.acts{display:flex;justify-content:center;gap:22px;margin-top:16px}
+.round{width:64px;height:64px;border-radius:50%;border:0;font-size:26px;box-shadow:0 10px 24px -10px rgba(42,29,20,.6)}
+.round.no{background:#fff;color:var(--terra)}
+.round.yes{background:var(--gold);color:#fff}
+.empty{text-align:center;padding:60px 10px;color:var(--pmut)}
+/* lists */
+.row{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--pline)}
+.row:last-child{border-bottom:0}
+.av{flex:none;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;color:#fff;font-family:'Playfair Display',serif;font-weight:600}
+.btn{border:0;border-radius:12px;padding:9px 16px;background:var(--gold);color:#22160d;font-weight:600;font-size:13.5px}
+.btn.lite{background:rgba(42,29,20,.07);color:var(--pink);font-weight:500}
+.btn.terra{background:var(--terra);color:#fff}
+.field{width:100%;border:1px solid var(--pline);border-radius:12px;padding:10px 12px;background:#fffdf8;font-size:15px}
+textarea.field{resize:vertical}
+.chat{display:grid;grid-template-columns:240px minmax(0,1fr);gap:16px;min-height:420px}
+.thread{display:flex;flex-direction:column;border-left:1px solid var(--pline);padding-left:16px}
+.msgs{flex:1;overflow:auto;display:flex;flex-direction:column;gap:8px;padding:8px 0;max-height:380px}
+.bub{max-width:78%;padding:9px 13px;border-radius:16px;font-size:14px;background:rgba(42,29,20,.07)}
+.bub.me{align-self:flex-end;background:var(--gold);color:#22160d}
+.mi{cursor:pointer;border-radius:12px;padding:8px;border:0;background:none;width:100%;text-align:left}
+.mi.on{background:rgba(214,168,102,.2)}
+.post{padding:14px 0;border-bottom:1px solid var(--pline)}
+.kind{font-size:11.5px;font-weight:600;padding:2px 9px;border-radius:999px;margin-right:6px}
+.k-conq{background:rgba(143,174,139,.3);color:#3f5c3b}.k-duv{background:rgba(196,120,92,.22);color:#8a4a32}.k-op{background:rgba(214,168,102,.3);color:#6d4a22}.k-news{background:rgba(42,29,20,.85);color:#f4ebdd}
+.reac{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.reac button{border:1px solid var(--pline);background:#fffdf8;border-radius:999px;padding:3px 10px;font-size:13px}
+.reac button.on{border-color:var(--gold2);background:rgba(214,168,102,.25)}
+.rank .bar{height:8px;border-radius:6px;background:linear-gradient(90deg,var(--gold2),var(--gold))}
+.medals{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.medal{border-radius:14px;padding:12px;text-align:center;background:rgba(42,29,20,.05);font-size:12.5px}
+.medal.got{background:rgba(214,168,102,.25)}
+.medal strong{display:block;font-size:26px}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.chk{display:flex;gap:8px;align-items:center;font-size:13.5px}
+.modal{position:fixed;inset:0;background:rgba(10,6,3,.75);display:flex;align-items:center;justify-content:center;padding:20px;z-index:50}
+.modal .paper{max-width:420px;text-align:center}
+.big{font-family:'Playfair Display',serif;font-size:40px;line-height:1.05;margin:10px 0}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--gold);color:#22160d;padding:10px 18px;border-radius:999px;font-weight:600;font-size:14px;z-index:60;animation:in .3s}
+.hid{opacity:.45}
+@media(max-width:900px){.board{grid-template-columns:minmax(0,1fr)}.chat{grid-template-columns:minmax(0,1fr)}.thread{border-left:0;padding-left:0;border-top:1px solid var(--pline);padding-top:12px}}
+@media(max-width:560px){.paper{padding:16px;border-radius:16px}.paper h2{font-size:23px}.grid2{grid-template-columns:minmax(0,1fr)}.deck{min-height:440px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+
+
+<style>.gate body{visibility:hidden}</style>
+<script type="module">
+  import { getCurrentProfile } from '../shared/supabase-auth.js';
+  const p = await getCurrentProfile().catch(() => null);
+  if (!p) location.href = '../login.html?next=' + encodeURIComponent(location.pathname);
+  else if (!['admin', 'assistant'].includes(p.role)) location.href = '/client/program.html';
+  else document.documentElement.classList.remove('gate');
+</script>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand">PERSEA<small>Rede PERSEA · sandbox de demonstração</small></div>
+    <span class="sp"></span>
+    <span class="pill" id="mypts"></span>
+    <div class="seg" role="group" aria-label="Visão"><button id="v-aluna" class="on">Ver como aluna</button><button id="v-equipe">Ver como equipe</button></div>
+    <button class="ghost" id="reset">Reiniciar demonstração</button>
+  </header>
+  <p class="note">Prévia fora do sistema: alunas, posts e conversas são fictícios e ficam só neste navegador. Nada aqui chega ao app real.</p>
+  <nav class="tabs" id="tabs"></nav>
+  <main class="board">
+    <section class="paper" id="main"></section>
+    <aside class="side">
+      <div class="box"><h3>Esta semana na comunidade</h3><div class="stats" id="wk"></div></div>
+      <div class="box"><h3>Movimento ao vivo</h3><div class="feed" id="feed"></div></div>
+    </aside>
+  </main>
+</div>
+<div id="layer"></div>
+
+<script>
+{
+const AREAS = ['Imagem & Estilo', 'Marketing digital', 'Finanças', 'Saúde & Bem-estar', 'Arquitetura & Interiores', 'Direito', 'Educação', 'Beleza'];
+const HUES = [['#c4785c','#7a3e2a'],['#d6a866','#8a5a2a'],['#8fae8b','#3f5c3b'],['#7d8fb3','#36436a'],['#b37da3','#5e3554'],['#c9a27e','#6b4a31']];
+const PEOPLE = [
+  ['Ana Ribeiro','Consultora de imagem','Imagem & Estilo',['Coloração pessoal','Guarda-roupa cápsula'],'Fechar 4 clientes de consultoria por mês','Comunicativa, adora café e brechós','Fotógrafas e maquiadoras para pacotes',1],
+  ['Bia Martins','Social media','Marketing digital',['Reels','Estratégia de conteúdo'],'Ter 10 clientes fixas de gestão','Criativa e organizada','Profissionais que querem aparecer no Instagram',1],
+  ['Carla Souza','Contadora','Finanças',['MEI e Simples','Precificação'],'Lançar um curso de finanças para autônomas','Prática, direta, mãe de gêmeos','Parcerias para palestras',0],
+  ['Duda Lima','Nutricionista','Saúde & Bem-estar',['Nutrição feminina','Emagrecimento'],'Abrir o segundo consultório','Calma, corre maratonas','Personal trainers e psicólogas',1],
+  ['Elisa Rocha','Arquiteta','Arquitetura & Interiores',['Interiores comerciais','Home office'],'Fazer 3 projetos de consultório este ano','Perfeccionista, ama plantas','Profissionais abrindo espaço próprio',1],
+  ['Fernanda Paz','Advogada','Direito',['Contratos','Propriedade de marca'],'Atender 20 empreendedoras por semestre','Analítica e acolhedora','Quem está formalizando o negócio',0],
+  ['Gabi Torres','Maquiadora','Beleza',['Maquiagem para foto','Noivas'],'Dobrar o ticket médio','Extrovertida, viaja muito','Fotógrafas e consultoras de imagem',1],
+  ['Helena Dias','Professora de oratória','Educação',['Oratória','Apresentações'],'Lançar turma online','Teatral, ri alto','Empreendedoras que vão palestrar',0],
+  ['Isa Moreira','Fotógrafa','Imagem & Estilo',['Retrato corporativo','Ensaio de marca'],'Fechar parcerias com 5 consultoras','Observadora, ama luz natural','Consultoras de imagem e maquiadoras',1],
+  ['Júlia Prado','Designer de marca','Marketing digital',['Identidade visual','Canva para marcas'],'Criar um produto digital','Minimalista e curiosa','Quem precisa de identidade visual',0],
+  ['Lara Nunes','Psicóloga','Saúde & Bem-estar',['Ansiedade','Carreira'],'Grupo terapêutico para empreendedoras','Escuta atenta, gosta de livros','Nutricionistas e coaches',1],
+  ['Marina Costa','Personal stylist','Imagem & Estilo',['Compras guiadas','Estilo executivo'],'Atender em outras cidades','Animada, ama moda brasileira','Fotógrafas e lojas parceiras',0],
+].map(([name, role, area, tags, goal, traits, wants, likes], i) => ({ id: 'p' + i, name, role, area, tags, goal, traits, wants, likes: !!likes, hue: HUES[i % HUES.length], pts: [220, 185, 140, 170, 120, 95, 160, 75, 205, 110, 150, 88][i] }));
+// Demo photos (sent by the team for the sandbox) for some fictional profiles; the rest keep the illustrations.
+const PHOTOS = { p0: 'ana', p1: 'bia', p2: 'carla', p3: 'duda', p4: 'elisa', p5: 'fernanda', p6: 'gabi', p7: 'helena', p8: 'isa', p9: 'julia', p10: 'lara', p11: 'marina' };
+PEOPLE.forEach((p) => { if (PHOTOS[p.id]) p.photo = PHOTOS[p.id]; });
+const byId = Object.fromEntries(PEOPLE.map((p) => [p.id, p]));
+const REPLIES = ['Que bom que deu match! Me conta mais do seu trabalho? 😊', 'Adorei seu perfil. Acho que dá pra montar um pacote juntas!', 'Tenho uma cliente que precisa exatamente do que você faz.', 'Vamos marcar um café online essa semana?', 'Topo! Podemos fazer uma live juntas sobre isso.'];
+const NEWS = [
+  { area: 'Imagem & Estilo', title: 'Cores do verão 2027 nas passarelas brasileiras', text: 'Tons terrosos e verde-oliva lideram as coleções. Pergunta para a comunidade: como você adapta tendência para clientes de cartela fria?' },
+  { area: 'Marketing digital', title: 'Instagram testa carrosséis com até 20 imagens', text: 'Mais espaço para conteúdo educativo. Quem já está testando? Como mudou o alcance?' },
+  { area: 'Finanças', title: 'Novo teto do MEI entra em discussão', text: 'Proposta pode mudar o limite de faturamento em 2027. O que muda para quem presta serviço?' },
+];
+const KEY = 'rede-persea-demo-v1';
+const ME = { id: 'me', name: 'Você', hue: ['#d6a866', '#8a5a2a'], look: 12, photo: 'voce' };
+// Illustrated demo portraits (fictional people, drawn in the page — no photos).
+const SKIN = ['#f3d3b8', '#e8b994', '#c98e63', '#a86b45', '#7a4a2e', '#5a3420'];
+const HAIR = ['#2b1a12', '#4a2c1a', '#7a4a24', '#b07a3c', '#d9b46a', '#1a1210', '#8c3b24'];
+const TOP = ['#2a1d14', '#c4785c', '#8fae8b', '#f4ebdd', '#36436a', '#b37da3', '#d6a866'];
+function portrait(p, uid) {
+  let seed = (p.look ?? Number(String(p.id).replace(/\D/g, '')) ?? 0) * 7919 + 17;
+  const r = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  const skin = SKIN[Math.floor(r() * SKIN.length)], hair = HAIR[Math.floor(r() * HAIR.length)], top = TOP[Math.floor(r() * TOP.length)];
+  const style = Math.floor(r() * 4), glasses = r() < .3, earring = r() < .5, smile = r() < .6;
+  const g = `pg${uid}`;
+  const back = [
+    `<path d="M24 46 Q22 18 50 16 Q78 18 76 46 L80 92 L20 92 Z" fill="${hair}"/>`,
+    `<path d="M26 44 Q24 16 50 15 Q76 16 74 44 L76 66 Q50 72 24 66 Z" fill="${hair}"/>`,
+    `<g fill="${hair}">${[[30,30],[42,20],[58,20],[70,30],[26,46],[74,46],[28,60],[72,60],[36,24],[64,24]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="12"/>`).join('')}</g>`,
+    `<circle cx="50" cy="13" r="10" fill="${hair}"/><path d="M28 44 Q26 20 50 19 Q74 20 72 44 Z" fill="${hair}"/>`,
+  ][style];
+  const front = [
+    `<path d="M30 40 Q34 22 52 22 Q70 24 71 42 Q60 30 44 32 Q36 34 30 40 Z" fill="${hair}"/>`,
+    `<path d="M29 42 Q30 22 50 21 Q70 22 71 42 Q62 34 50 33 Q38 34 29 42 Z" fill="${hair}"/>`,
+    ``,
+    `<path d="M30 40 Q34 24 50 23 Q66 24 70 40 Q58 31 50 31 Q42 31 30 40 Z" fill="${hair}"/>`,
+  ][style];
+  return `<svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><defs><linearGradient id="${g}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${p.hue[0]}"/><stop offset="1" stop-color="${p.hue[1]}"/></linearGradient></defs>
+    <rect width="100" height="100" fill="url(#${g})"/><circle cx="82" cy="14" r="26" fill="#fff" opacity=".12"/>
+    ${back}<path d="M14 104 Q16 78 36 74 L64 74 Q84 78 86 104 Z" fill="${top}"/><path d="M42 64 L58 64 L58 78 Q50 84 42 78 Z" fill="${skin}"/><path d="M42 72 Q50 78 58 72 L58 76 Q50 82 42 76 Z" fill="#000" opacity=".12"/>
+    <ellipse cx="50" cy="47" rx="19" ry="22" fill="${skin}"/>${front}
+    <ellipse cx="42.5" cy="48" rx="1.9" ry="2.3" fill="#2a1d14"/><ellipse cx="57.5" cy="48" rx="1.9" ry="2.3" fill="#2a1d14"/>
+    <path d="M38.5 42.5 Q42.5 40.5 46 42.3 M54 42.3 Q57.5 40.5 61.5 42.5" stroke="${hair}" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+    <circle cx="38" cy="55" r="3.4" fill="#e0806a" opacity=".22"/><circle cx="62" cy="55" r="3.4" fill="#e0806a" opacity=".22"/>
+    <path d="${smile ? 'M44 58 Q50 63.5 56 58' : 'M45.5 59 Q50 61 54.5 59'}" stroke="#8a3e2e" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+    ${glasses ? '<g fill="none" stroke="#2a1d14" stroke-width="1.3"><circle cx="42.5" cy="48" r="5"/><circle cx="57.5" cy="48" r="5"/><path d="M47.5 48 H52.5"/></g>' : ''}
+    ${earring ? `<circle cx="31.5" cy="55" r="1.8" fill="#d6a866"/><circle cx="68.5" cy="55" r="1.8" fill="#d6a866"/>` : ''}</svg>`;
+}
+let pid = 0;
+const fresh = () => ({
+  view: 'aluna', tab: 'descobrir', pts: 40, swiped: {}, matches: [], open: null, profile: { on: true, consent: true, role: 'Consultora de imagem', area: 'Imagem & Estilo', tags: 'Imagem pessoal, Posicionamento', goal: 'Fechar parcerias com fotógrafas', traits: 'Curiosa e animada', wants: 'Parcerias para pacotes completos', show: { goal: true, traits: true, wants: true } },
+  posts: [
+    { id: 'x1', by: 'p0', kind: 'conq', area: 'Imagem & Estilo', text: 'Fechei meu primeiro pacote com a Isa: consultoria + ensaio de marca. Cliente amou! 🎉', reac: { '✦': 6, '👏': 9, '💡': 1 }, mine: {}, comments: [{ by: 'p8', text: 'Parceria dos sonhos! Bora repetir 💛' }] },
+    { id: 'x2', by: 'p2', kind: 'duv', area: 'Finanças', text: 'Como vocês cobram retorno de consulta? Incluso no pacote ou à parte?', reac: { '💡': 4 }, mine: {}, comments: [{ by: 'p3', text: 'Incluo 1 retorno em 30 dias, depois cobro.' }] },
+    { id: 'x3', by: 'team', kind: 'news', area: NEWS[0].area, title: NEWS[0].title, text: NEWS[0].text, reac: { '✦': 3 }, mine: {}, comments: [] },
+    { id: 'x4', by: 'p4', kind: 'op', area: 'Arquitetura & Interiores', text: 'Vou reformar consultórios em março. Procuro nutricionista ou psicóloga que queira um projeto com valor de parceira.', reac: { '👏': 3 }, mine: {}, comments: [] },
+  ],
+  hidden: {}, drafts: NEWS.slice(1).map((n, i) => ({ ...n, id: 'd' + i, status: 'rascunho' })),
+  prizes: ['1 sessão extra de mentoria com a Nay', 'Destaque no Instagram da PERSEA', 'Kit de materiais PERSEA'],
+  feed: [], wk: { matches: 12, posts: 27, projetos: 3 },
+});
+let S;
+try { S = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch { S = null; }
+if (!S) S = fresh();
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const $ = (s) => document.querySelector(s);
+const ini = (n) => n.split(' ').map((w) => w[0]).slice(0, 2).join('');
+const av = (p, size = 40) => `<span class="av" style="width:${size}px;height:${size}px;font-size:${size * .38}px;background:linear-gradient(135deg,${p.hue[0]},${p.hue[1]});overflow:hidden">${p.id === 'team' ? esc('P') : p.photo ? `<img src="rede-persea/fotos/${p.photo}-av.jpg" alt="" style="width:100%;height:100%;object-fit:cover;display:block">` : portrait(p, ++pid)}</span>`;
+const who = (id) => (id === 'me' ? ME : id === 'team' ? { name: 'Equipe PERSEA', hue: ['#2a1d14', '#5a3d27'] } : byId[id]);
+
+function toast(t) { const el = document.createElement('div'); el.className = 'toast'; el.textContent = t; document.body.appendChild(el); setTimeout(() => el.remove(), 2200); }
+function addPts(n, why) { S.pts += n; toast(`+${n} pontos · ${why}`); }
+function event(html) { S.feed.unshift({ html, at: Date.now() }); S.feed = S.feed.slice(0, 30); renderSide(); }
+
+const TABS_A = [['descobrir', 'Descobrir'], ['matches', 'Matches'], ['mural', 'Mural'], ['ranking', 'Ranking'], ['perfil', 'Meu perfil']];
+const TABS_E = [['geral', 'Visão geral'], ['moderacao', 'Moderação'], ['noticias', 'Notícias (IA)'], ['premios', 'Prêmios']];
+function render() {
+  const tabs = S.view === 'aluna' ? TABS_A : TABS_E;
+  if (!tabs.some(([k]) => k === S.tab)) S.tab = tabs[0][0];
+  const unread = S.matches.filter((m) => m.unread).length;
+  $('#tabs').innerHTML = tabs.map(([k, l]) => `<button data-tab="${k}" class="${S.tab === k ? 'on' : ''}">${l}${k === 'matches' && unread ? `<b>${unread}</b>` : ''}</button>`).join('');
+  $('#mypts').innerHTML = `Seus pontos: <span class="pts">${S.pts}</span>`;
+  $('#v-aluna').classList.toggle('on', S.view === 'aluna'); $('#v-equipe').classList.toggle('on', S.view === 'equipe');
+  ({ descobrir, matches, mural, ranking, perfil, geral, moderacao, noticias, premios })[S.tab]();
+  renderSide(); save();
+}
+function renderSide() {
+  $('#wk').innerHTML = [['matches', 'matches'], ['posts', 'posts'], ['projetos', 'projetos juntas']].map(([k, l]) => `<div class="stat"><strong>${S.wk[k]}</strong><span>${l}</span></div>`).join('');
+  $('#feed').innerHTML = S.feed.length ? S.feed.map((e) => `<div class="ev"><i>✦</i><span>${e.html}</span></div>`).join('') : '<p class="note">Os eventos da comunidade aparecem aqui.</p>';
+}
+
+// --- Descobrir ---
+function deckList() { return PEOPLE.filter((p) => !S.swiped[p.id]); }
+function cardHtml(p, back) {
+  return `<article class="card ${back ? 'back' : ''}" data-card="${p.id}">
+    <div class="cv">${p.photo ? `<img class="cvimg" src="rede-persea/fotos/${p.photo}-capa.jpg" alt="Foto de ${esc(p.name)}" draggable="false">` : portrait(p, 'c' + p.id)}<div class="shade"></div>
+      <div class="nm">${esc(p.name)}<small>${esc(p.role)} · ${esc(p.area)}</small></div></div>
+    <span class="stamp yes">CONECTAR</span><span class="stamp no">PASSAR</span>
+    <div class="cb"><div class="lbl">Especialidades</div><div class="tags">${p.tags.map((t) => `<span class="tag">${esc(t)}</span>`).join('')}</div>
+      <div class="lbl">Meta</div><div>${esc(p.goal)}</div><div class="lbl">Um pouco sobre mim</div><div>${esc(p.traits)}</div>
+      <div class="lbl">Procuro</div><div class="tags"><span class="tag alt">${esc(p.wants)}</span></div></div>
+  </article>`;
+}
+function descobrir() {
+  if (!S.profile.on) { $('#main').innerHTML = `<h2>Ligue seu perfil para descobrir</h2><p class="sub">Só quem participa da Rede aparece e pode dar match.</p><button class="btn" data-tab="perfil">Ir para Meu perfil</button>`; return; }
+  const list = deckList();
+  $('#main').innerHTML = `<h2>Descobrir</h2><p class="sub">Arraste para a direita para conectar, para a esquerda para passar. Se as duas conectarem, é match.</p>
+    <div class="deck" id="deck">${list.length ? list.slice(0, 2).reverse().map((p, i, a) => cardHtml(p, i === 0 && a.length > 1)).join('') : '<div class="empty">Você já viu todo mundo por hoje ✦<br>Volte amanhã para novas alunas.</div>'}</div>
+    ${list.length ? '<div class="acts"><button class="round no" id="b-no" aria-label="Passar">✕</button><button class="round yes" id="b-yes" aria-label="Conectar">♥</button></div>' : ''}`;
+  const top = [...document.querySelectorAll('.card:not(.back)')].pop();
+  if (!top) return;
+  let x0 = null, dx = 0;
+  const yes = top.querySelector('.stamp.yes'), no = top.querySelector('.stamp.no');
+  top.addEventListener('pointerdown', (e) => { x0 = e.clientX; top.classList.add('drag'); top.setPointerCapture(e.pointerId); });
+  top.addEventListener('pointermove', (e) => { if (x0 === null) return; dx = e.clientX - x0; top.style.transform = `translateX(${dx}px) rotate(${dx / 18}deg)`; yes.style.opacity = Math.max(0, dx / 110); no.style.opacity = Math.max(0, -dx / 110); });
+  const end = () => { if (x0 === null) return; x0 = null; top.classList.remove('drag'); if (Math.abs(dx) > 110) swipe(top.dataset.card, dx > 0); else { top.style.transform = ''; yes.style.opacity = 0; no.style.opacity = 0; } dx = 0; };
+  top.addEventListener('pointerup', end); top.addEventListener('pointercancel', end);
+  $('#b-yes').onclick = () => swipe(top.dataset.card, true);
+  $('#b-no').onclick = () => swipe(top.dataset.card, false);
+}
+function swipe(id, like) {
+  const el = document.querySelector(`[data-card="${id}"]`);
+  if (el) { el.style.transform = `translateX(${like ? 600 : -600}px) rotate(${like ? 25 : -25}deg)`; el.style.opacity = 0; }
+  S.swiped[id] = like ? 'like' : 'pass';
+  setTimeout(() => {
+    const p = byId[id];
+    if (like && p.likes) {
+      S.matches.unshift({ id, msgs: [], unread: true, projeto: false }); S.pts += 15; S.wk.matches++;
+      event(`<b>Você</b> e <b>${esc(p.name)}</b> deram match`);
+      modal(`<div style="display:flex;justify-content:center;gap:-10px">${av(ME, 72)}${av(p, 72)}</div><div class="big">É match!</div><p>Você e ${esc(p.name)} querem se conectar.<br><b>+15 pontos</b> para cada uma.</p><button class="btn" data-go-chat="${id}">Mandar mensagem</button> <button class="btn lite" data-close>Continuar descobrindo</button>`);
+    }
+    render();
+  }, 300);
+}
+
+// --- Matches ---
+function matches() {
+  if (!S.matches.length) { $('#main').innerHTML = '<h2>Matches</h2><p class="sub">Quando você e outra aluna se conectarem, a conversa aparece aqui.</p><div class="empty">Ainda sem matches. Que tal descobrir alguém? <br><br><button class="btn" data-tab="descobrir">Descobrir</button></div>'; return; }
+  const cur = S.matches.find((m) => m.id === S.open) || S.matches[0]; S.open = cur.id; cur.unread = false;
+  const p = byId[cur.id];
+  $('#main').innerHTML = `<h2>Matches</h2><p class="sub">Conversas privadas: só vocês duas veem. A comunidade vê apenas que vocês deram match.</p>
+    <div class="chat"><div>${S.matches.map((m) => `<button class="mi ${m.id === cur.id ? 'on' : ''}" data-open="${m.id}"><span style="display:flex;gap:10px;align-items:center">${av(byId[m.id], 38)}<span><b>${esc(byId[m.id].name)}</b><br><small style="color:var(--pmut)">${esc(m.msgs.at(-1)?.text?.slice(0, 32) || 'Diga oi 👋')}</small></span></span></button>`).join('')}</div>
+    <div class="thread"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">${av(p, 36)}<b>${esc(p.name)}</b><span style="color:var(--pmut);font-size:13px">${esc(p.role)}</span><span class="sp" style="flex:1"></span>
+      ${cur.projeto ? '<span class="tag alt">✓ Projeto juntas</span>' : '<button class="btn lite" id="proj">🤝 Fechamos um projeto juntas</button>'}</div>
+      <div class="msgs" id="msgs">${cur.msgs.length ? cur.msgs.map((m) => `<div class="bub ${m.me ? 'me' : ''}">${esc(m.text)}</div>`).join('') : '<p class="note" style="color:var(--pmut)">Comece falando do que vocês poderiam fazer juntas. Primeira mensagem vale +5 pontos.</p>'}</div>
+      <form id="send" style="display:flex;gap:8px"><input class="field" id="msg" placeholder="Escreva uma mensagem…" autocomplete="off"><button class="btn">Enviar</button></form>
+      <p style="font-size:12px;color:var(--pmut);margin:8px 0 0">Denunciar · Bloquear</p></div></div>`;
+  const box = $('#msgs'); box.scrollTop = box.scrollHeight;
+  $('#send').onsubmit = (e) => {
+    e.preventDefault(); const t = $('#msg').value.trim(); if (!t) return;
+    const first = !cur.msgs.some((m) => m.me);
+    cur.msgs.push({ me: true, text: t }); if (first) addPts(5, 'primeira mensagem');
+    render();
+    setTimeout(() => { cur.msgs.push({ me: false, text: REPLIES[cur.msgs.length % REPLIES.length] }); if (S.tab === 'matches') render(); else { cur.unread = true; render(); } }, 1400);
+  };
+  const pj = $('#proj'); if (pj) pj.onclick = () => { cur.projeto = true; S.wk.projetos++; addPts(30, 'projeto juntas'); event(`<b>Você</b> e <b>${esc(p.name)}</b> fecharam um projeto juntas 🤝`); render(); };
+}
+
+// --- Mural ---
+let muralFilter = '';
+const KIND = { conq: ['Conquista', 'k-conq', 10], duv: ['Dúvida', 'k-duv', 5], op: ['Oportunidade', 'k-op', 5], news: ['Notícias da semana', 'k-news', 5] };
+function mural() {
+  const posts = S.posts.filter((p) => !S.hidden[p.id] && (!muralFilter || p.area === muralFilter));
+  $('#main').innerHTML = `<h2>Mural</h2><p class="sub">Conquistas, dúvidas, oportunidades e as notícias da semana de cada área. Todo mundo vê e comenta.</p>
+    <form id="newpost" class="box" style="border-color:var(--pline);background:#fffdf8;margin-bottom:14px">
+      <div class="grid2"><select class="field" id="np-kind"><option value="conq">🏆 Conquista (+10)</option><option value="duv">❓ Dúvida ou dificuldade (+5)</option><option value="op">🤝 Oportunidade (+5)</option></select>
+      <select class="field" id="np-area">${AREAS.map((a) => `<option ${a === S.profile.area ? 'selected' : ''}>${a}</option>`).join('')}</select></div>
+      <textarea class="field" id="np-text" rows="2" placeholder="Compartilhe com a comunidade…" style="margin-top:8px"></textarea>
+      <div style="text-align:right;margin-top:8px"><button class="btn">Publicar</button></div></form>
+    <select class="field" id="flt" style="max-width:260px;margin-bottom:6px"><option value="">Todas as áreas</option>${AREAS.map((a) => `<option ${a === muralFilter ? 'selected' : ''}>${a}</option>`).join('')}</select>
+    ${posts.map(postHtml).join('') || '<div class="empty">Nada nesta área ainda.</div>'}`;
+  $('#flt').onchange = (e) => { muralFilter = e.target.value; render(); };
+  $('#newpost').onsubmit = (e) => {
+    e.preventDefault(); const text = $('#np-text').value.trim(); if (!text) return;
+    const kind = $('#np-kind').value;
+    S.posts.unshift({ id: 'u' + Date.now(), by: 'me', kind, area: $('#np-area').value, text, reac: {}, mine: {}, comments: [] }); S.wk.posts++;
+    addPts(KIND[kind][2], KIND[kind][0].toLowerCase());
+    event(`<b>Você</b> compartilhou ${kind === 'conq' ? 'uma conquista' : kind === 'duv' ? 'uma dúvida' : 'uma oportunidade'}`);
+    render();
+  };
+}
+function postHtml(p) {
+  const w = who(p.by);
+  return `<div class="post"><div style="display:flex;gap:10px;align-items:center">${av(w, 36)}<div><b>${esc(w.name)}</b> <span style="color:var(--pmut);font-size:12.5px">· ${esc(p.area)}</span><br><span class="kind ${KIND[p.kind][1]}">${KIND[p.kind][0]}</span>${p.kind === 'news' ? '<span style="font-size:11.5px;color:var(--pmut)">resumo por IA, revisado pela equipe</span>' : ''}</div></div>
+    ${p.title ? `<p style="margin:10px 0 2px;font-weight:600">${esc(p.title)}</p>` : ''}<p style="margin:8px 0 0">${esc(p.text)}</p>
+    <div class="reac">${['✦', '👏', '💡'].map((r) => `<button data-react="${p.id}|${r}" class="${p.mine[r] ? 'on' : ''}">${r} ${(p.reac[r] || 0) + (p.mine[r] ? 1 : 0)}</button>`).join('')}</div>
+    ${p.comments.map((c) => `<p style="margin:8px 0 0 46px;font-size:13.5px"><b>${esc(who(c.by).name)}:</b> ${esc(c.text)}</p>`).join('')}
+    <form data-comment="${p.id}" style="display:flex;gap:6px;margin:8px 0 0 46px"><input class="field" placeholder="Comentar (+3)" style="padding:7px 10px;font-size:14px"><button class="btn lite">↵</button></form></div>`;
+}
+
+// --- Ranking ---
+const MEDALS = [['🤝', 'Primeiro match', () => S.matches.length >= 1], ['🌟', 'Conectora · 5 matches', () => S.matches.length >= 5], ['🏆', 'Inspiradora · conquista postada', () => S.posts.some((p) => p.by === 'me' && p.kind === 'conq')], ['💬', 'Boa de papo · 3 comentários', () => S.posts.flatMap((p) => p.comments).filter((c) => c.by === 'me').length >= 3], ['🧩', 'Parceira de projeto', () => S.matches.some((m) => m.projeto)]];
+function ranking() {
+  const all = [...PEOPLE.map((p) => ({ ...p })), { ...ME, role: 'você', pts: S.pts }].sort((a, b) => b.pts - a.pts);
+  const max = all[0].pts;
+  $('#main').innerHTML = `<h2>Ranking de dezembro</h2><p class="sub">Pontos por participar: conquistas, dúvidas, comentários, matches e projetos juntas.</p>
+    <div class="rank">${all.map((p, i) => `<div class="row" style="${p.id === 'me' ? 'background:rgba(214,168,102,.18);border-radius:12px;padding-inline:8px' : ''}"><b style="flex:none;width:22px;text-align:center;font-family:'Playfair Display';font-size:18px">${i + 1}</b>${av(p, 34)}<div style="flex:1"><div style="display:flex;justify-content:space-between;gap:8px"><span>${i < 3 ? ['🥇', '🥈', '🥉'][i] + ' ' : ''}${esc(p.name)} <small style="color:var(--pmut)">${esc(p.role)}</small></span><b style="white-space:nowrap;flex:none">${p.pts} pts</b></div><div class="bar" style="width:${Math.max(4, (p.pts / max) * 100)}%;margin-top:5px"></div></div></div>`).join('')}</div>
+    <h3 style="font-family:'Playfair Display';margin:22px 0 8px">Prêmios do mês</h3>${S.prizes.map((t, i) => `<p style="margin:4px 0">${['🥇', '🥈', '🥉'][i]} ${esc(t)}</p>`).join('')}
+    <h3 style="font-family:'Playfair Display';margin:22px 0 8px">Suas medalhas</h3><div class="medals">${MEDALS.map(([e, l, ok]) => `<div class="medal ${ok() ? 'got' : 'hid'}"><strong>${e}</strong>${l}</div>`).join('')}</div>`;
+}
+
+// --- Perfil ---
+function perfil() {
+  const f = S.profile;
+  $('#main').innerHTML = `<h2>Meu perfil na Rede</h2><p class="sub">Você escolhe se participa e o que as outras alunas veem. Pode desligar quando quiser.</p>
+    <form id="pf"><label class="chk"><input type="checkbox" id="pf-on" ${f.on ? 'checked' : ''}> Participar da Rede PERSEA</label>
+    <label class="chk" style="margin:6px 0 14px"><input type="checkbox" id="pf-ok" ${f.consent ? 'checked' : ''}> Aceito mostrar meu perfil às alunas e sigo as regras de convivência</label>
+    <div class="grid2"><div><div class="lbl">Área de atuação</div><input class="field" id="pf-role" value="${esc(f.role)}"></div><div><div class="lbl">Área da comunidade</div><select class="field" id="pf-area">${AREAS.map((a) => `<option ${a === f.area ? 'selected' : ''}>${a}</option>`).join('')}</select></div></div>
+    <div class="lbl">Especialidades (separe por vírgula)</div><input class="field" id="pf-tags" value="${esc(f.tags)}">
+    ${[['goal', 'Minha meta'], ['traits', 'Um pouco sobre mim'], ['wants', 'O que procuro']].map(([k, l]) => `<div class="lbl" style="display:flex;justify-content:space-between"><span>${l}</span><label class="chk" style="font-size:12px"><input type="checkbox" data-show="${k}" ${f.show[k] ? 'checked' : ''}> mostrar</label></div><input class="field" id="pf-${k}" value="${esc(f[k])}">`).join('')}
+    <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn">Salvar perfil</button><span class="note" style="margin:8px 0 0;color:var(--pmut)">Perfil completo vale +20 pontos (uma vez).</span></div></form>`;
+  $('#pf').onsubmit = (e) => {
+    e.preventDefault();
+    if ($('#pf-on').checked && !$('#pf-ok').checked) { toast('Marque o aceite para participar'); return; }
+    Object.assign(f, { on: $('#pf-on').checked, consent: $('#pf-ok').checked, role: $('#pf-role').value, area: $('#pf-area').value, tags: $('#pf-tags').value, goal: $('#pf-goal').value, traits: $('#pf-traits').value, wants: $('#pf-wants').value });
+    document.querySelectorAll('[data-show]').forEach((c) => { f.show[c.dataset.show] = c.checked; });
+    if (!f.bonus && f.on && f.role && f.tags && f.goal) { f.bonus = true; addPts(20, 'perfil completo'); } else toast('Perfil salvo');
+    render();
+  };
+}
+
+// --- Equipe ---
+function geral() {
+  $('#main').innerHTML = `<h2>Comunidade · visão da equipe</h2><p class="sub">Números da semana e o movimento. A equipe não lê as conversas privadas das alunas.</p>
+    <div class="medals">${[['Participantes', PEOPLE.length + 1], ['Matches', S.wk.matches], ['Posts', S.wk.posts], ['Projetos juntas', S.wk.projetos], ['Denúncias abertas', 0]].map(([l, n]) => `<div class="medal got"><strong>${n}</strong>${l}</div>`).join('')}</div>
+    <h3 style="font-family:'Playfair Display';margin:20px 0 6px">Mais ativas no mês</h3>${[...PEOPLE].sort((a, b) => b.pts - a.pts).slice(0, 5).map((p) => `<div class="row">${av(p, 32)}<span style="flex:1">${esc(p.name)}</span><b>${p.pts} pts</b></div>`).join('')}`;
+}
+function moderacao() {
+  $('#main').innerHTML = `<h2>Moderação</h2><p class="sub">Oculte o que não segue as regras de convivência. A autora é avisada e pode editar.</p>${S.posts.map((p) => `<div class="row ${S.hidden[p.id] ? 'hid' : ''}"><div style="flex:1"><b>${esc(who(p.by).name)}</b> · <span class="kind ${KIND[p.kind][1]}">${KIND[p.kind][0]}</span><br><span style="font-size:13.5px">${esc((p.title ? p.title + ' — ' : '') + p.text).slice(0, 120)}</span></div><button class="btn ${S.hidden[p.id] ? 'lite' : 'terra'}" data-hide="${p.id}">${S.hidden[p.id] ? 'Restaurar' : 'Ocultar'}</button></div>`).join('')}`;
+}
+function noticias() {
+  $('#main').innerHTML = `<h2>Notícias da semana (IA)</h2><p class="sub">Toda segunda a IA busca as notícias de cada área e prepara rascunhos. Nada vai ao mural sem a equipe revisar e publicar. <i>(No sandbox, os textos são de exemplo.)</i></p>
+    ${S.drafts.map((d) => `<div class="post"><span class="kind k-news">${esc(d.area)}</span> <small style="color:var(--pmut)">${d.status}</small>
+      <input class="field" data-dt="${d.id}" value="${esc(d.title)}" style="margin-top:8px;font-weight:600"><textarea class="field" data-dx="${d.id}" rows="2" style="margin-top:6px">${esc(d.text)}</textarea>
+      ${d.status === 'rascunho' ? `<div style="margin-top:8px;display:flex;gap:8px"><button class="btn" data-pub="${d.id}">Publicar no mural</button><button class="btn lite" data-drop="${d.id}">Descartar</button></div>` : ''}</div>`).join('') || '<div class="empty">Sem rascunhos. Os próximos chegam na segunda.</div>'}`;
+}
+function premios() {
+  $('#main').innerHTML = `<h2>Prêmios do mês</h2><p class="sub">Aparecem no Ranking para todas as alunas.</p><form id="pz">${S.prizes.map((t, i) => `<div class="lbl">${i + 1}º lugar</div><input class="field" data-pz="${i}" value="${esc(t)}">`).join('')}<div style="margin-top:12px"><button class="btn">Salvar prêmios</button></div></form>`;
+  $('#pz').onsubmit = (e) => { e.preventDefault(); document.querySelectorAll('[data-pz]').forEach((el) => { S.prizes[+el.dataset.pz] = el.value; }); toast('Prêmios salvos'); render(); };
+}
+
+function modal(html) { $('#layer').innerHTML = `<div class="modal"><div class="paper">${html}</div></div>`; }
+
+document.addEventListener('click', (e) => {
+  const t = e.target.closest('button,[data-tab]'); if (!t) return;
+  if (t.dataset.tab) { S.tab = t.dataset.tab; $('#layer').innerHTML = ''; render(); return; }
+  if (t.dataset.open) { S.open = t.dataset.open; render(); return; }
+  if (t.dataset.goChat) { S.tab = 'matches'; S.open = t.dataset.goChat; $('#layer').innerHTML = ''; render(); return; }
+  if ('close' in t.dataset) { $('#layer').innerHTML = ''; return; }
+  if (t.dataset.react) { const [id, r] = t.dataset.react.split('|'); const p = S.posts.find((x) => x.id === id); p.mine[r] = !p.mine[r]; render(); return; }
+  if (t.dataset.hide) { S.hidden[t.dataset.hide] = !S.hidden[t.dataset.hide]; render(); return; }
+  if (t.dataset.pub || t.dataset.drop) {
+    const d = S.drafts.find((x) => x.id === (t.dataset.pub || t.dataset.drop));
+    d.title = document.querySelector(`[data-dt="${d.id}"]`).value; d.text = document.querySelector(`[data-dx="${d.id}"]`).value;
+    if (t.dataset.pub) { d.status = 'publicado'; S.posts.unshift({ id: 'n' + d.id, by: 'team', kind: 'news', area: d.area, title: d.title, text: d.text, reac: {}, mine: {}, comments: [] }); event(`<b>Notícias da semana</b> de ${esc(d.area)} publicadas`); toast('Publicado no mural'); }
+    else S.drafts = S.drafts.filter((x) => x !== d);
+    render(); return;
+  }
+  if (t.id === 'v-aluna' || t.id === 'v-equipe') { S.view = t.id === 'v-aluna' ? 'aluna' : 'equipe'; S.tab = ''; render(); return; }
+  if (t.id === 'reset') { modal('<div class="big" style="font-size:28px">Reiniciar a demonstração?</div><p>Apaga os swipes, matches, conversas e posts feitos aqui.</p><button class="btn terra" id="reset-ok">Reiniciar</button> <button class="btn lite" data-close>Cancelar</button>'); return; }
+  if (t.id === 'reset-ok') { S = fresh(); $('#layer').innerHTML = ''; render(); toast('Demonstração reiniciada'); }
+});
+document.addEventListener('submit', (e) => {
+  const f = e.target; if (!f.dataset.comment) return;
+  e.preventDefault(); const inp = f.querySelector('input'); const text = inp.value.trim(); if (!text) return;
+  S.posts.find((p) => p.id === f.dataset.comment).comments.push({ by: 'me', text }); addPts(3, 'comentário'); render();
+});
+document.addEventListener('keydown', (e) => {
+  if (S.tab !== 'descobrir' || /input|textarea|select/i.test(document.activeElement?.tagName || '')) return;
+  const top = [...document.querySelectorAll('.card:not(.back)')].pop(); if (!top) return;
+  if (e.key === 'ArrowRight') swipe(top.dataset.card, true); if (e.key === 'ArrowLeft') swipe(top.dataset.card, false);
+});
+
+// Movimento ao vivo (simulado)
+const LIVE = [() => { const [a, b] = pick2(); return `<b>${esc(a.name)}</b> e <b>${esc(b.name)}</b> deram match`; }, () => `<b>${esc(pick().name)}</b> compartilhou uma conquista`, () => `<b>${esc(pick().name)}</b> respondeu uma dúvida em ${esc(pick().area)}`, () => { const [a, b] = pick2(); return `<b>${esc(a.name)}</b> e <b>${esc(b.name)}</b> fecharam um projeto juntas 🤝`; }, () => `<b>${esc(pick().name)}</b> subiu para o top 5 do ranking`];
+function pick() { return PEOPLE[Math.floor(Math.random() * PEOPLE.length)]; }
+function pick2() { const a = pick(); let b = pick(); while (b === a) b = pick(); return [a, b]; }
+if (!S.feed.length) for (let i = 0; i < 5; i++) S.feed.push({ html: LIVE[i % LIVE.length](), at: Date.now() });
+setInterval(() => { const f = LIVE[Math.floor(Math.random() * LIVE.length)]; if (Math.random() < .3) S.wk.matches++; event(f()); save(); }, 7000);
+
+render();
+}
+</script>
+
+</body>
+</html>
