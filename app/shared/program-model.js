@@ -107,6 +107,14 @@ async function computeActivityStatus(slug, clientId) {
       const { data } = await supabase.from('content_activities').select('status').eq('client_id', clientId).maybeSingle();
       return data?.status || 'not_started';
     }
+    // Retrospectiva (Dez 2026): repeatable. Done when one was sent in the
+    // last 60 days; an unfinished one counts as in progress.
+    case 'retrospective': {
+      const { data } = await supabase.from('retrospectives').select('status, submitted_at').eq('client_id', clientId).order('created_at', { ascending: false }).limit(1).maybeSingle();
+      if (!data) return 'not_started';
+      if (data.status === 'in_progress') return 'in_progress';
+      return data.submitted_at && Date.now() - new Date(data.submitted_at).getTime() < 60 * 86400e3 ? 'completed' : 'not_started';
+    }
     case 'business': {
       const { data } = await supabase.from('value_assessments').select('status').eq('client_id', clientId).maybeSingle();
       if (!data) return 'not_started';
@@ -223,6 +231,15 @@ export async function loadProgramState(clientId, client) {
   // of that phase's activities, exactly ascensao-marca's phases 1-3.
   }).filter((phase) => phase.activities.length > 0 || phase.status === 'skipped');
 
+  // Floating activities (Dez 2026): included in the program but in no
+  // phase — e.g. the Retrospectiva. They never show in the phase list or
+  // the progress; they appear only on the encounters Nay assigns them to
+  // (encounter_custom.homework), with their real status.
+  const inAnyPhase = new Set((phaseActivities || []).map((pa) => pa.activity_slug));
+  const floatingSlugs = Object.keys(accessBySlug).filter((slug) => accessBySlug[slug] === 'included' && !inAnyPhase.has(slug) && activityDefBySlug[slug]);
+  await Promise.all(floatingSlugs.map(async (slug) => { statusBySlug[slug] = await computeActivityStatus(slug, clientId); }));
+  const floatingActivities = floatingSlugs.map(buildActivity).filter(Boolean);
+
   const allIncluded = phasesOut.filter((p) => p.status !== 'skipped').flatMap((p) => p.includedActivities);
   const completedCount = allIncluded.filter((a) => a.completed).length;
   const totalIncluded = allIncluded.length;
@@ -230,7 +247,7 @@ export async function loadProgramState(clientId, client) {
   const pct = totalIncluded ? Math.round((completedCount / totalIncluded) * 100) : 0;
 
   return {
-    programDef, phases: phasesOut,
+    programDef, phases: phasesOut, floatingActivities,
     progress: { pct, completedCount, totalIncluded, nextActivity },
   };
 }

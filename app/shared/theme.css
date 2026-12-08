@@ -1544,3 +1544,29 @@ body.os-staff .mobile-nav-scrim{ background:rgba(10,7,5,.72); }
 .os-photo-pick{ position:relative; display:inline-flex; cursor:pointer; border-radius:50%; flex:none; }
 .os-photo-cam{ position:absolute; right:-2px; bottom:-2px; width:24px; height:24px; border-radius:50%; background:var(--os-gold, #d6a866); display:flex; align-items:center; justify-content:center; font-size:12px; box-shadow:0 2px 8px rgba(0,0,0,.4); }
 .os-photo-pick:focus-within{ outline:2px solid var(--os-gold, #d6a866); outline-offset:2px; }
+/* Retrospectiva da jornada (Dez 2026) — on the cream paper. */
+.retro{ max-width:760px; }
+.retro-sec{ padding-top:22px; margin-top:22px; border-top:1px solid var(--os-paper-line, rgba(42,29,20,.14)); }
+.retro-sec h2{ font-size:22px; margin:2px 0 4px; }
+.retro-step{ font-size:12px; letter-spacing:.08em; text-transform:uppercase; color:var(--os-gold, #b8864e); margin:0; }
+.retro-intro{ font-size:14px; opacity:.75; margin:0 0 8px; }
+.retro-item{ margin-top:16px; }
+.retro-q{ font-weight:500; font-size:15px; margin:14px 0 8px; }
+.retro-item .retro-q{ margin-top:0; }
+.retro .field{ background:#fffdf8; color:#2a1d14; border-color:rgba(42,29,20,.18); font-size:16px; }
+.retro-scale{ display:grid; grid-template-columns:repeat(11,minmax(0,1fr)); gap:4px; }
+.retro-scale label, .retro-chips label{ cursor:pointer; }
+.retro-scale input, .retro-chips input{ position:absolute; opacity:0; pointer-events:none; }
+.retro-scale span{ display:flex; align-items:center; justify-content:center; height:40px; border-radius:10px; border:1px solid rgba(42,29,20,.18); background:#fffdf8; font-weight:500; }
+.retro-scale input:checked + span{ background:var(--os-gold, #d6a866); border-color:var(--os-gold, #d6a866); color:#22160d; }
+.retro-scale input:focus-visible + span, .retro-chips input:focus-visible + span{ outline:2px solid #b8864e; outline-offset:2px; }
+.retro-ends{ display:flex; justify-content:space-between; font-size:12px; opacity:.65; margin-top:4px; }
+.retro-chips{ display:flex; flex-wrap:wrap; gap:8px; }
+.retro-chips span{ display:inline-block; padding:8px 14px; border-radius:999px; border:1px solid rgba(42,29,20,.18); background:#fffdf8; font-size:14px; }
+.retro-chips input:checked + span{ background:rgba(214,168,102,.35); border-color:#b8864e; }
+.retro-chips.is-static span{ background:rgba(214,168,102,.25); border-color:transparent; }
+.retro-foot{ display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-top:26px; }
+.retro-saved{ font-size:12.5px; opacity:.6; }
+.retro-quote{ margin:0 0 10px; padding:12px 16px; border-left:3px solid var(--os-gold, #d6a866); background:rgba(214,168,102,.12); border-radius:0 12px 12px 0; font-size:15px; white-space:pre-line; }
+.retro-hist{ margin:0; padding-left:18px; font-size:14px; }
+@media (max-width:480px){ .retro-scale{ grid-template-columns:repeat(6,minmax(0,1fr)); } }

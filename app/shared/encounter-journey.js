@@ -184,6 +184,7 @@ export async function loadUpcomingMeetings(clientIds) {
 export function activityStatusFromProgramState(state) {
   const m = new Map();
   (state?.phases || []).forEach((ph) => (ph.includedActivities || []).forEach((a) => m.set(a.slug, a)));
+  (state?.floatingActivities || []).forEach((a) => m.set(a.slug, a)); // e.g. Retrospectiva, only where assigned
   return m;
 }
 export function homeworkFor(number, refs, activityStatus = null) {

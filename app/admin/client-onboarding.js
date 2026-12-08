@@ -38,6 +38,7 @@ import { markHublaAccessGranted } from '../shared/hubla-model.js';
 import { loadArtifactsForClient, loadUnlinkedArtifacts, linkSessionToMeeting, detachArtifactFromMeeting, sessionKeyFor, unlinkArtifact } from '../shared/drive-artifacts-model.js';
 import { DIAGNOSTIC_TITLE, groupBySection } from '../shared/diagnostic-template.js';
 import { ENCOUNTER_MATERIALS, MATERIALS_BUCKET, encounterNumber, loadEncounterMaterials } from '../shared/encounter-materials.js';
+import { RETRO_SECTIONS } from '../shared/retrospective-questions.js';
 import { GUIDE_LABELS, ENSAIO_SLUG, E3_OPTIONS, e3Slugs, guideLabel } from '../shared/image-guides.js';
 import { IMAGE_PHASE, skippedPhaseSet, applicableEncounters } from '../shared/journey-skips.js';
 import {
@@ -857,7 +858,7 @@ let jornadaMaterials = null;
 // not a second mechanism. Slugs without a dedicated staff-editable tab
 // today (brand-extraction, activity-guide, initial-images, pitch, content,
 // business) just show their status, no link — an honest gap, not hidden.
-const ACTIVITY_TAB_LINK = { 'brand-extraction': 'questionarios', 'brand-direction': 'direcao-marca', 'business-survey': 'questionarios', 'archetype-test': 'arquetipos' };
+const ACTIVITY_TAB_LINK = { retrospective: 'questionarios', 'brand-extraction': 'questionarios', 'brand-direction': 'direcao-marca', 'business-survey': 'questionarios', 'archetype-test': 'arquetipos' };
 
 function phaseActivityRow(a) {
   const tabKey = ACTIVITY_TAB_LINK[a.slug];
@@ -878,7 +879,7 @@ function phaseActivityRow(a) {
 // the full detail (homework status, the team's deliverables, what is
 // released). Nay can reorder and set the current encounter by hand.
 const JOURNEY_NODE_STATE = { completed: 'done', scheduled: 'current', pending: 'current', waiting_on_client: 'current', locked: 'upcoming' };
-const ACTIVITY_STAFF_TAB = { 'brand-extraction': 'questionarios', 'brand-direction': 'direcao-marca', 'business-survey': 'questionarios', 'archetype-test': 'arquetipos', 'activity-guide': 'projeto-imagem', 'initial-images': 'projeto-imagem' };
+const ACTIVITY_STAFF_TAB = { retrospective: 'questionarios', 'brand-extraction': 'questionarios', 'brand-direction': 'direcao-marca', 'business-survey': 'questionarios', 'archetype-test': 'arquetipos', 'activity-guide': 'projeto-imagem', 'initial-images': 'projeto-imagem' };
 let encounterCtx = null; // { refs, plan, activityStatus, journey }
 
 function encounterTrackCard(journey, refs, activityStatus, plan) {
@@ -2840,6 +2841,34 @@ async function loadExtraction() {
 const viewAsLink = (page, label = 'Ver como aparece no app ↗') => `<a href="/client/${page}?ver_como=${clientId}" target="_blank" rel="noopener" class="btn-text">${label}</a>`;
 const escHtml = (v) => String(v ?? '').replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
 
+// Retrospectivas (Dez 2026): every check-in she sent, newest first, with the
+// two 0–10 scores up top so Nay sees at a glance how she feels over time.
+async function loadRetrospectives() {
+  const { data } = await supabase.from('retrospectives').select('*').eq('client_id', clientId).order('created_at', { ascending: false });
+  return data || [];
+}
+function retrospectivesCard(list) {
+  if (!list) return '';
+  const sent = list.filter((r) => r.status === 'submitted');
+  const open = list.find((r) => r.status === 'in_progress');
+  const val = (q, v) => (v == null || (Array.isArray(v) && !v.length) ? '<span class="text-white/30">—</span>'
+    : q.type === 'scale' ? `<b style="color:var(--gold);font-size:18px;">${v}</b> <span class="text-white/40">de 10</span>`
+    : Array.isArray(v) ? v.map((x) => `<span class="badge badge-progress" style="font-size:11px;margin:0 4px 4px 0;">${escHtml(x)}</span>`).join('') : escHtml(v));
+  return card(`
+    <p class="text-sm text-white/50 mb-1">Retrospectivas</p>
+    <p class="text-xs mb-3" style="color:var(--muted);">Um olhar positivo da aluna sobre a jornada. Para pedir uma, inclua a atividade “Retrospectiva da jornada” em um encontro (Encontros → Personalizar).${open ? ' Há uma retrospectiva em andamento, ainda não enviada.' : ''}</p>
+    ${sent.length ? sent.map((r, i) => `
+      <details ${i === 0 ? 'open' : ''} class="py-2 border-b border-white/5 last:border-0">
+        <summary class="cursor-pointer text-sm flex items-center justify-between gap-3 flex-wrap">
+          <span>Enviada em ${formatDate(r.submitted_at)}${r.answers?.palavra ? ` · “${escHtml(r.answers.palavra)}”` : ''}</span>
+          <span class="text-xs" style="color:var(--gold);">Preparada ${r.answers?.preparada ?? '—'}/10 · Apoiada ${r.answers?.apoio ?? '—'}/10</span>
+        </summary>
+        ${RETRO_SECTIONS.map((sec) => `<p class="text-xs uppercase mt-4 mb-2" style="color:var(--terracotta);letter-spacing:.16em;">${escHtml(sec.title)}</p>
+          ${sec.questions.map((q) => `<div class="mb-3"><p class="text-xs text-white/40 mb-1">${escHtml(q.label)}</p><p class="text-sm" style="white-space:pre-line;">${val(q, r.answers?.[q.key])}</p></div>`).join('')}`).join('')}
+      </details>`).join('') : '<p class="text-sm" style="color:var(--muted);">Nenhuma retrospectiva enviada ainda.</p>'}
+  `, 'mb-6');
+}
+
 function questionnairesTabHtml({ extraction, archetypeState, surveyState, valueAssessment }) {
   const answered = extraction?.questions.filter((x) => String(x.answer ?? '').trim()).length || 0;
   const extractionBody = !extraction
@@ -3517,6 +3546,7 @@ async function render() {
   const encontros = activeTab === 'encontros' ? await loadEncontros() : null;
   jornadaMaterials = activeTab === 'jornada' ? headerMaterials : null;
   const extraction = activeTab === 'questionarios' ? await loadExtraction() : null;
+  const retroList = activeTab === 'questionarios' ? await loadRetrospectives() : null;
   const messagesData = activeTab === 'mensagens' ? await loadMessagesData() : null;
   const studentUploads = activeTab === 'projeto-imagem' ? await loadStudentUploads() : null;
   const e3Meetings = activeTab === 'projeto-imagem' ? await loadE3Meetings() : null;
@@ -3542,7 +3572,7 @@ async function render() {
     // Pesquisa de Precificação lives here now (Nov 2026 feedback) — the
     // business survey + Análise de Valor answers, admin only, below the
     // other questionnaires instead of in a pill of its own.
-    questionarios: `${questionnairesTabHtml({ extraction, archetypeState, surveyState, valueAssessment })}${!isAssistant ? `<p class="os-section-label">Pesquisa de Precificação</p>${businessSurveyCard(surveyState)}${valueAnalysisCard(valueAssessment)}` : ''}`,
+    questionarios: `${retrospectivesCard(retroList)}${questionnairesTabHtml({ extraction, archetypeState, surveyState, valueAssessment })}${!isAssistant ? `<p class="os-section-label">Pesquisa de Precificação</p>${businessSurveyCard(surveyState)}${valueAnalysisCard(valueAssessment)}` : ''}`,
     mensagens: messagesData ? messagesTabHtml({ client, partyInfo, finState }, messagesData) : '',
     financeiro: `
       ${!partyInfo?.submitted ? registrationLinkCard({ tokenActive, latestToken }) : ''}
