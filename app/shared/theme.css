@@ -154,6 +154,7 @@ body{
   padding-bottom:env(safe-area-inset-bottom, 0px);
   transform:translateZ(0); /* own layer: iOS keeps it pinned while scrolling */
 }
+.is-kb-open .mobile-tab-bar{ display:none !important; }
 .mobile-tab-link{
   flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center;
   gap:2px; padding:8px 4px 10px; min-height:56px; color:var(--muted);
@@ -1314,7 +1315,12 @@ body.os-client .font-serif{ font-style:italic; }
 .os-plan .enc-order-btn:disabled{ opacity:.3; cursor:default; }
 .os-plan-out{ display:block; opacity:.7; background:transparent; }
 .os-plan .field{ background:#fff; color:var(--os-paper-ink); border-color:var(--os-paper-line); }
-@media (max-width:760px){ .os-plan-row{ flex-wrap:wrap; } .os-plan-actions{ width:100%; justify-content:flex-end; } }
+.os-plan-move{ display:inline-flex; gap:6px; flex:none; }
+@media (max-width:760px){
+  .os-plan-row{ flex-wrap:wrap; }
+  .os-plan-actions{ width:100%; flex-wrap:wrap; justify-content:flex-end; }
+  .os-plan-actions .os-paper-btn{ padding:8px 12px; font-size:13px; }
+}
 /* Staff tabs — one look everywhere: card titles read as titles, inner boxes rounded */
 body.os-staff .card > p.text-sm.text-white\/50:first-child,
 body.os-staff .card > div:first-child > p.text-sm.text-white\/50:first-child,

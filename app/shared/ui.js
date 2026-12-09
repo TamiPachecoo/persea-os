@@ -7,6 +7,31 @@ import { isLocalDevelopment, isDemoEnvironment, isProductionEnvironment, isNonPr
 import { signOut } from './supabase-auth.js';
 import { icon, PERSEA_EMBLEM } from './icons.js';
 
+// Phone bottom tab bar vs. iOS Safari (Dez 2026). After the keyboard closes,
+// or the toolbar collapses mid-scroll, iOS can leave a position:fixed bar
+// stranded mid-screen (about a keyboard's height up). Two guards:
+//  - while the keyboard is open the bar is hidden (it only covers the form);
+//  - whenever the visible area changes, the bar is re-laid out so iOS
+//    positions it against the current screen again.
+if (typeof window !== 'undefined' && window.visualViewport) {
+  const vv = window.visualViewport;
+  let t = 0;
+  const repin = () => {
+    const bar = document.querySelector('.mobile-tab-bar');
+    if (!bar) return;
+    const kbOpen = vv.scale < 1.05 && window.innerHeight - vv.height > 150;
+    document.documentElement.classList.toggle('is-kb-open', kbOpen);
+    bar.style.display = 'none'; void bar.offsetHeight; bar.style.display = '';
+  };
+  const soon = () => { clearTimeout(t); t = setTimeout(repin, 120); };
+  vv.addEventListener('resize', soon);
+  window.addEventListener('focusout', () => setTimeout(repin, 350));
+  window.addEventListener('orientationchange', soon);
+  window.addEventListener('pageshow', soon);
+  let scrollT = 0;
+  window.addEventListener('scroll', () => { clearTimeout(scrollT); scrollT = setTimeout(repin, 180); }, { passive: true });
+}
+
 export { isDemoEnvironment, isProductionEnvironment, isNonProduction };
 
 // Registers the minimal service worker (see /sw.js) from every page — this

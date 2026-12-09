@@ -951,8 +951,7 @@ function osEncounterPlanHtml(client, refs, plan, journey) {
                 ${canSchedule ? `<button type="button" class="os-paper-btn" data-plan-schedule="${d.number}">Agendar</button>` : ''}
                 <button type="button" class="os-paper-btn" data-plan-open="${d.number}">Ver tudo</button>
                 <button type="button" class="os-paper-btn" data-plan-edit="${d.number}" title="Escolher o que ela precisa enviar e o que você entrega neste encontro">✎ ${isCustomEncounter(d.number, refs) ? 'Editar' : 'Personalizar'}</button>
-                <button type="button" class="enc-order-btn" data-order-move="-1" aria-label="Subir E${d.number}" ${i === 0 ? 'disabled' : ''}>↑</button>
-                <button type="button" class="enc-order-btn" data-order-move="1" aria-label="Descer E${d.number}" ${i === seq.length - 1 ? 'disabled' : ''}>↓</button>
+                <span class="os-plan-move"><button type="button" class="enc-order-btn" data-order-move="-1" aria-label="Subir E${d.number}" ${i === 0 ? 'disabled' : ''}>↑</button><button type="button" class="enc-order-btn" data-order-move="1" aria-label="Descer E${d.number}" ${i === seq.length - 1 ? 'disabled' : ''}>↓</button></span>
               </div>
             </div>`;
           }).join('')}
