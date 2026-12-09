@@ -1576,9 +1576,3 @@ body.os-staff .mobile-nav-scrim{ background:rgba(10,7,5,.72); }
 .retro-quote{ margin:0 0 10px; padding:12px 16px; border-left:3px solid var(--os-gold, #d6a866); background:rgba(214,168,102,.12); border-radius:0 12px 12px 0; font-size:15px; white-space:pre-line; }
 .retro-hist{ margin:0; padding-left:18px; font-size:14px; }
 @media (max-width:480px){ .retro-scale{ grid-template-columns:repeat(6,minmax(0,1fr)); } }
-/* Início: "Quando é o seu aniversário?" (only while it's missing). */
-.os-bday-ask{ margin:0 0 18px; padding:16px 18px; border-radius:16px; border:1px solid rgba(214,168,102,.35); background:rgba(214,168,102,.1); }
-.os-bday-kicker{ font-size:11.5px; letter-spacing:.1em; text-transform:uppercase; color:var(--gold, #d6a866); margin:0 0 4px; }
-.os-bday-q{ font-size:16px; margin:0 0 10px; }
-.os-bday-form{ display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
-.os-bday-form .field{ flex:1 1 170px; max-width:240px; font-size:16px; }

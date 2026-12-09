@@ -1,6 +1,6 @@
 // Birthday + age (Dez 2026). The date comes from party_info.birth_date
-// (asked in the cadastro link; students who don't have it are asked on
-// their Início). Age is always computed from the date, never stored.
+// (asked in the cadastro link; the team can fill it in on her profile).
+// Age is always computed from the date, never stored.
 const MONTHS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 
 // 'YYYY-MM-DD' read as a calendar date (no time zone shift).
