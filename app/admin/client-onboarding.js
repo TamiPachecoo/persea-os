@@ -39,6 +39,7 @@ import { loadArtifactsForClient, loadUnlinkedArtifacts, linkSessionToMeeting, de
 import { DIAGNOSTIC_TITLE, groupBySection } from '../shared/diagnostic-template.js';
 import { ENCOUNTER_MATERIALS, MATERIALS_BUCKET, encounterNumber, loadEncounterMaterials } from '../shared/encounter-materials.js';
 import { RETRO_SECTIONS } from '../shared/retrospective-questions.js';
+import { birthdayInfo, birthdayLabel, validBirthDate } from '../shared/birthday.js';
 import { GUIDE_LABELS, ENSAIO_SLUG, E3_OPTIONS, e3Slugs, guideLabel } from '../shared/image-guides.js';
 import { IMAGE_PHASE, skippedPhaseSet, applicableEncounters } from '../shared/journey-skips.js';
 import {
@@ -607,6 +608,7 @@ function partyInfoSummary(info) {
   const isPJ = info.party_type === 'PJ';
   const rows = [
     ['Nome', info.full_name], ['Tipo', isPJ ? 'Pessoa Jurídica' : 'Pessoa Física'],
+    ['Nascimento', birthdayInfo(info.birth_date) ? `${birthdayInfo(info.birth_date).full} (${birthdayInfo(info.birth_date).age} anos)` : null],
     [isPJ ? 'CNPJ' : 'CPF', isPJ ? info.cnpj : info.cpf], ['Email', info.email], ['WhatsApp', info.whatsapp],
     ['Endereço', [info.street, info.number, info.neighborhood, info.city, info.state].filter(Boolean).join(', ') || null],
   ].filter(([, v]) => v);
@@ -3170,6 +3172,7 @@ function osClientHeader(c, status, contract, journey) {
           <span>${icon('calendar', 17)} Contrato: ${escHtml(contract ? (CONTRACT_STATUS_LABEL[contract.status] || contract.status) : 'não preparado')}</span>
           ${start ? `<span>${icon('calendar', 17)} Início: ${fmtDay(start)}</span>` : ''}
           <span>${icon('hourglass', 17)} Duração: ${months ? `${months} ${months === 1 ? 'mês' : 'meses'}` : 'a definir'}</span>
+          <span title="Data de nascimento ${escHtml(birthdayInfo(osPartyInfo?.birth_date)?.full || 'não informada')}">🎂 ${osPartyInfo?.birth_date && birthdayInfo(osPartyInfo.birth_date) ? escHtml(birthdayLabel(osPartyInfo.birth_date)) : 'Aniversário não informado'}</span>
         </div>
         ${socialLinksRow(c)}
       </div>
@@ -3179,7 +3182,7 @@ function osClientHeader(c, status, contract, journey) {
           <button type="button" class="os-icon-btn" data-os-kebab title="Mais opções">${icon('dots', 20)}</button>
           <div class="os-menu" data-os-kebab-menu>
             <a href="/client/program.html?ver_como=${c.id}" target="_blank" rel="noopener" class="os-menu-item">${icon('eye', 16)} Ver o app como ${escHtml(c.full_name.split(' ')[0])}</a>
-            <button type="button" class="os-menu-item" data-os-edit="profile">${icon('edit', 16)} Contato, foto e redes</button>
+            <button type="button" class="os-menu-item" data-os-edit="profile">${icon('edit', 16)} Contato, nascimento, foto e redes</button>
             ${!isAssistant ? `<button type="button" class="os-menu-item" data-os-edit="notes">${icon('note', 16)} Notas internas</button>` : ''}
             ${profile.role === 'admin' ? `<button type="button" class="os-menu-item" data-os-program>${icon('layers', 16)} Mudar programa</button>` : ''}
             ${profile.role === 'admin' ? `<button type="button" class="os-menu-item" data-os-edit="danger" style="color:#e39a8a;">${icon('trash', 16)} Excluir cliente</button>` : ''}
@@ -3406,7 +3409,8 @@ function profileEditCard(c, partyInfo) {
     <form id="contact-form" class="flex items-center gap-2 flex-wrap">
       <input name="email" type="email" class="field text-sm" style="max-width:300px;" placeholder="E-mail" value="${escHtml(c.email || partyInfo?.email || '')}" />
       <input name="whatsapp" class="field text-sm" style="max-width:220px;" placeholder="WhatsApp com DDD" value="${escHtml(partyInfo?.whatsapp || '')}" />
-      <button type="submit" class="btn-ghost">Salvar contato</button>
+      <label class="text-xs text-white/50 flex items-center gap-2">Nascimento <input name="birth_date" type="date" class="field text-sm" style="max-width:180px;" value="${escHtml(partyInfo?.birth_date || '')}" /></label>
+      <button type="submit" class="btn-ghost">Salvar</button>
     </form>
     <p class="text-xs text-white/30 mt-1 mb-5">Vale para mensagens, convites e cadastro.${c.access_status === 'created' ? ' O e-mail de login no app continua o antigo; se ela precisar entrar com o novo, me avise.' : ''}</p>
     <p class="text-sm text-white/50 mb-3">Foto e redes sociais</p>
@@ -3700,14 +3704,16 @@ async function render() {
     const whatsapp = String(fd.get('whatsapp') || '').trim();
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { toast('Confira o e-mail.', { tone: 'error' }); return; }
     if (whatsapp && whatsapp.replace(/\D/g, '').length < 10) { toast('Coloque o WhatsApp com DDD.', { tone: 'error' }); return; }
+    const birth = String(fd.get('birth_date') || '').trim();
+    if (birth && !validBirthDate(birth)) { toast('Confira a data de nascimento.', { tone: 'error' }); return; }
     const btn = e.target.querySelector('[type=submit]'); btn.disabled = true;
     const { error: cErr } = await supabase.from('clients').update({ email: email || null }).eq('id', clientId);
     const { error: pErr } = partyInfo
-      ? await supabase.from('party_info').update({ email: email || null, whatsapp: whatsapp || null }).eq('client_id', clientId)
-      : await supabase.from('party_info').insert({ client_id: clientId, submitted: false, full_name: client.full_name, email: email || null, whatsapp: whatsapp || null });
+      ? await supabase.from('party_info').update({ email: email || null, whatsapp: whatsapp || null, birth_date: birth || null }).eq('client_id', clientId)
+      : await supabase.from('party_info').insert({ client_id: clientId, submitted: false, full_name: client.full_name, email: email || null, whatsapp: whatsapp || null, birth_date: birth || null });
     btn.disabled = false;
     if (cErr || pErr) { toast(`Não foi possível salvar: ${(cErr || pErr).message}`, { tone: 'error' }); return; }
-    toast('Contato atualizado.');
+    toast('Dados atualizados.');
     render();
   });
   content.querySelector('[data-os-program]')?.addEventListener('click', () => { kebabMenu.classList.remove('open'); openProgramChangeModal(client); });

@@ -20,6 +20,7 @@ import { icon } from '../shared/icons.js';
 import { isProductionEnvironment } from '../shared/environment.js';
 import { encounterNumber, loadEncounterMaterials } from '../shared/encounter-materials.js';
 import { guideLabel, guideLinks } from '../shared/image-guides.js';
+import { validBirthDate } from '../shared/birthday.js';
 
 const __clientCtx = await getCurrentClientContext('../login.html', { page: 'program' });
 if (!__clientCtx) throw new Error('not authorized');
@@ -414,6 +415,39 @@ try {
     <button type="button" class="btn-primary" style="padding:9px 18px;font-size:12.5px;" data-reload>Recarregar</button>
   `);
 }
+
+// Birthday (Dez 2026): asked in the cadastro link; a student without it
+// (e.g. added by the team before the link asked for it) gets this small card
+// on her Início until she fills it in. The team sees it on her profile with
+// the age worked out automatically. Not shown when the team views as her.
+async function askBirthday() {
+  if (__clientCtx.viewAs) return;
+  const { data: info } = await supabase.from('party_info').select('id, birth_date').eq('client_id', clientId).maybeSingle();
+  if (info?.birth_date) return;
+  const box = document.createElement('section');
+  box.className = 'os-bday-ask';
+  box.innerHTML = `
+    <p class="os-bday-kicker">Complete seu perfil</p>
+    <p class="os-bday-q">🎂 Quando é o seu aniversário?</p>
+    <form class="os-bday-form">
+      <input type="date" name="birth_date" class="field" required max="${new Date().toISOString().slice(0, 10)}" aria-label="Data de nascimento" />
+      <button type="submit" class="btn-primary" style="padding:10px 18px;font-size:13px;">Salvar</button>
+    </form>`;
+  content.prepend(box);
+  box.querySelector('form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const v = e.target.birth_date.value;
+    if (!validBirthDate(v)) { toast('Confira a data de nascimento.', { tone: 'error' }); return; }
+    const btn = e.target.querySelector('button'); btn.disabled = true;
+    const { error } = info
+      ? await supabase.from('party_info').update({ birth_date: v }).eq('client_id', clientId)
+      : await supabase.from('party_info').insert({ client_id: clientId, submitted: false, full_name: client?.full_name || null, birth_date: v });
+    if (error) { btn.disabled = false; toast('Não foi possível salvar agora. Tente de novo.', { tone: 'error' }); return; }
+    box.remove();
+    toast('Obrigada! Data de nascimento salva.');
+  });
+}
+askBirthday().catch((err) => console.error('birthday ask failed', err));
 
 if (location.hash.startsWith('#phase-section-')) {
   const target = content.querySelector(location.hash);
