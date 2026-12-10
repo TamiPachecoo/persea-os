@@ -15,6 +15,19 @@
 import { getCurrentClientContext } from '../shared/client-context.js';
 import { supabase } from '../shared/supabase-client.js';
 import { renderShell, card, toast, initClientSwitcher, isValidAssetSrc, assetLinkAttrs, formatDate } from '../shared/ui.js';
+import { setVisualSet } from '../shared/archetype-model.js';
+
+// Masculine version of the guide (Dez 2026): same 13 pages with male
+// references and wording, bundled next to the published (feminine) one.
+// Shown to students who chose the masculine version (client_archetype_
+// settings.visual_set — the same choice as the Arquétipos results); anyone
+// can switch at the top. Choosing here before the archetype test also sets
+// that preference.
+const toMale = (url) => String(url || '')
+  .replace('/guia-atividades-pages/', '/guia-atividades-pages-masculino/')
+  .replace('analise-da-imagem-atual.pdf', 'analise-da-imagem-atual-masculino.pdf');
+let guideSet = null; // 'female' | 'male'
+let savedSet = null;
 
 const __clientCtx = await getCurrentClientContext('../login.html', { page: 'activity-guide' });
 if (!__clientCtx) throw new Error('not authorized');
@@ -131,23 +144,35 @@ function initFlipbook(pages) {
 }
 
 async function render() {
+  if (guideSet === null) {
+    const { data: st } = await supabase.from('client_archetype_settings').select('visual_set').eq('client_id', clientId).maybeSingle();
+    savedSet = st?.visual_set || null;
+    guideSet = savedSet || 'female';
+  }
+  const male = guideSet === 'male';
   const { data: version } = await supabase.from('activity_guide_versions').select('*').eq('is_current', true).maybeSingle();
   const { data: pageRows } = version
     ? await supabase.from('activity_guide_pages').select('*').eq('guide_version_id', version.id).order('page_number')
     : { data: [] };
-  const pages = (pageRows || []).map((p) => p.image_url).filter(Boolean);
+  const pages = (pageRows || []).map((p) => (male ? toMale(p.image_url) : p.image_url)).filter(Boolean);
+  const pdfUrl = male ? toMale(version?.pdf_url) : version?.pdf_url;
   const acknowledged = !!client.guide_acknowledged;
   const hasPages = pages.length > 0;
-  const pdfOk = isValidAssetSrc(version?.pdf_url);
+  const pdfOk = isValidAssetSrc(pdfUrl);
 
   content.innerHTML = `
     <a href="program.html" class="btn-text mb-6 inline-block">&larr; Seu Programa</a>
-    <p class="text-sm text-white/40 max-w-xl mb-8">Veja como preparar e fotografar as imagens que serão analisadas pela equipe.</p>
+    <p class="text-sm text-white/40 max-w-xl mb-4">Veja como preparar e fotografar as imagens que serão analisadas pela equipe.</p>
+    <div class="flex items-center gap-2 flex-wrap mb-6" role="group" aria-label="Versão do guia">
+      <span class="text-xs" style="color:var(--muted);">Versão:</span>
+      <button type="button" data-guide-set="female" class="${male ? 'btn-ghost' : 'btn-primary'}" style="padding:7px 16px;font-size:12.5px;" aria-pressed="${!male}">Feminina</button>
+      <button type="button" data-guide-set="male" class="${male ? 'btn-primary' : 'btn-ghost'}" style="padding:7px 16px;font-size:12.5px;" aria-pressed="${male}">Masculina</button>
+    </div>
 
     ${card(`
       ${hasPages ? flipbookMarkup(pages) : pdfOk ? `
         <div class="mb-5" style="border:1px solid var(--line); border-radius:4px; overflow:hidden;">
-          <embed src="${version.pdf_url}" type="application/pdf" style="width:100%; height:520px;" />
+          <embed src="${pdfUrl}" type="application/pdf" style="width:100%; height:520px;" />
         </div>
       ` : `
         <p class="text-sm" style="color:var(--muted);">O guia em PDF ainda não foi publicado pela equipe — ele aparecerá aqui assim que estiver pronto.</p>
@@ -155,8 +180,8 @@ async function render() {
       ${hasPages || pdfOk ? `
         <div class="flex flex-wrap items-center justify-center gap-3 mt-6">
           ${pdfOk ? `
-            <a ${assetLinkAttrs(version.pdf_url)} class="btn-primary" style="padding:9px 18px;font-size:12.5px;">Ver PDF completo ↗</a>
-            <a href="${version.pdf_url}" download="Análise da Imagem Atual — PERSEA.pdf" class="btn-ghost">Baixar PDF</a>
+            <a ${assetLinkAttrs(pdfUrl)} class="btn-primary" style="padding:9px 18px;font-size:12.5px;">Ver PDF completo ↗</a>
+            <a href="${pdfUrl}" download="Análise da Imagem Atual${male ? ' (masculino)' : ''} — PERSEA.pdf" class="btn-ghost">Baixar PDF</a>
           ` : ''}
         </div>
         <p class="text-xs text-white/20 mt-4 text-center">Versão ${version.version}${version.published_at ? ` · publicada em ${formatDate(version.published_at)}` : ''}</p>
@@ -170,6 +195,15 @@ async function render() {
   `;
 
   if (hasPages) initFlipbook(pages);
+
+  content.querySelectorAll('[data-guide-set]').forEach((b) => b.addEventListener('click', async () => {
+    if (b.dataset.guideSet === guideSet) return;
+    guideSet = b.dataset.guideSet;
+    // First choice becomes her preference (also used by the archetype results);
+    // the team viewing as her never changes it.
+    if (!savedSet && !__clientCtx.viewAs) { try { await setVisualSet(clientId, guideSet); savedSet = guideSet; } catch { /* view still switches */ } }
+    render();
+  }));
 
   // Real bug found: this checkbox was hardcoded `disabled` with no click
   // handler anywhere — the only way a client could ever mark this
