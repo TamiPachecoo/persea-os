@@ -28,6 +28,14 @@ const client = __clientCtx.client;
 document.body.innerHTML = renderShell({ role: 'client', program: __clientCtx?.client?.program_slug, active: 'program.html', title: 'Seu Programa' });
 initClientSwitcher();
 const content = document.getElementById('app-content');
+// "Entrar na reunião" inside the Próximo Encontro tile (the tile itself
+// links to Encontros): open the meeting, not the page.
+content.addEventListener('click', (e) => {
+  const j = e.target.closest('[data-join]');
+  if (!j) return;
+  e.preventDefault(); e.stopPropagation();
+  if (isValidHttpUrl(j.dataset.join)) window.open(j.dataset.join, '_blank', 'noopener');
+});
 content.innerHTML = card('<p class="text-sm" style="color:var(--muted);">Carregando seu programa…</p>');
 
 function activityCard(a) {
@@ -353,7 +361,7 @@ async function renderJourneyHome({ state, nextMeeting, timeline, programDef }) {
     <section class="os-cstats">
       <div class="os-cstat">${ringHtml(pct)}<div class="min-w-0"><p class="os-cstat-h">Progresso da Jornada</p><p class="os-cstat-sub">${held} de ${nodes.length} encontros realizados</p><div class="os-bar"><i style="width:${pct}%"></i></div></div></div>
       <a href="encontros.html" class="os-cstat">${icon('calendar', 34)}<div class="min-w-0"><p class="os-cstat-sub">Próximo Encontro</p>${nextMeeting
-        ? `<p class="os-cstat-h">${esc(tt(nextMeeting.title) || 'Encontro agendado')}</p><p class="os-cstat-gold">${fmtDay(nextMeeting.item_date)} • ${fmtHour(nextMeeting.item_date)}${isValidHttpUrl(nextMeeting.online_link) ? ' • Online' : ''}</p>`
+        ? `<p class="os-cstat-h">${esc(tt(nextMeeting.title) || 'Encontro agendado')}</p><p class="os-cstat-gold">${fmtDay(nextMeeting.item_date)} • ${fmtHour(nextMeeting.item_date)}${isValidHttpUrl(nextMeeting.online_link) ? ' • Online' : ''}</p>${isValidHttpUrl(nextMeeting.online_link) ? `<span class="os-join" data-join="${esc(nextMeeting.online_link)}">Entrar na reunião ↗</span>` : ''}`
         : '<p class="os-cstat-h">Ainda não agendado</p><p class="os-cstat-sub">A Nay avisa assim que marcar.</p>'}</div></a>
       <a href="#pendencias" class="os-cstat">${icon('bell', 32)}<div class="min-w-0"><p class="os-cstat-h">Suas Pendências</p><p class="os-cstat-sub">${pend.length ? `${pend.length} aç${pend.length === 1 ? 'ão' : 'ões'} em aberto` : 'Tudo em dia ✦'}</p></div>${icon('chevronRight', 20)}</a>
       <a href="encontros.html#solicitar" class="os-cstat">${icon('message', 30)}<div class="min-w-0"><p class="os-cstat-h">Precisa de um encontro?</p><p class="os-cstat-sub">Peça um checkpoint rápido ou um encontro mais longo</p></div>${icon('chevronRight', 20)}</a>

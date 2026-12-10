@@ -115,7 +115,7 @@ function buildEncounterExtras(track, items, recordingByAgendaId, driveArtifacts,
     const flags = [];
     const meetingHtml = meetings.map((it) => {
       const shape = recordingShapeFor(it, recordingByAgendaId.get(it.id), driveArtifacts);
-      const upcoming = it.status === 'upcoming' && new Date(it.item_date) >= now;
+      const upcoming = stillOn(it, now);
       const rec = shape.recording;
       if (rec?.recordingStatus === 'disponivel' && rec.recordingUrl) flags.push('🎥 gravação');
       if (rec?.transcriptStatus === 'disponivel' && rec.transcriptUrl) flags.push('📝 transcrição');
@@ -165,6 +165,12 @@ const wireStudentTrack = (root, track) => { if (track) wireStudentTimeline(root)
 const AGENDA_TYPE_ICON = {
   class: '🎓', individual_meeting: '👤', checkpoint: '☎️', group_meeting: '👥', online_event: '🌐', photo_review: '📸',
 };
+// A booked meeting stays joinable (link visible, listed as "próximo") until
+// 30 minutes after it should end, so a student who opens the app at the
+// start time, or a little late, still finds the "Entrar" button (Dez 2026:
+// it vanished at the exact start time).
+const stillOn = (it, now = new Date()) => it.status === 'upcoming'
+  && new Date(it.item_date).getTime() + ((Number(it.duration_minutes) || 90) + 30) * 60e3 >= now.getTime();
 const AGENDA_STATUS_BADGE = { upcoming: 'badge-progress', completed: 'badge-completed', rescheduled: 'badge-locked', cancelled: 'badge-locked' };
 const MEETING_STATUS_LABEL = {
   pending: ['Aguardando triagem', 'badge-locked'],
@@ -655,8 +661,8 @@ async function render() {
   const inTimeline = (it) => track && it.type === 'individual_meeting' && extras.has(encounterNumber(it.title));
 
   const now = new Date();
-  const upcoming = items.filter((it) => it.status === 'upcoming' && new Date(it.item_date) >= now).sort((a, b) => new Date(a.item_date) - new Date(b.item_date));
-  const past = items.filter((it) => (it.status !== 'upcoming' || new Date(it.item_date) < now) && !inTimeline(it)).sort((a, b) => new Date(b.item_date) - new Date(a.item_date));
+  const upcoming = items.filter((it) => stillOn(it, now)).sort((a, b) => new Date(a.item_date) - new Date(b.item_date));
+  const past = items.filter((it) => !stillOn(it, now) && !inTimeline(it)).sort((a, b) => new Date(b.item_date) - new Date(a.item_date));
 
   const nonTimelineUpcoming = upcoming.filter((it) => !inTimeline(it));
   content.innerHTML = `

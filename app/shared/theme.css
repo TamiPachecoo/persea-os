@@ -1626,3 +1626,5 @@ body.os-staff .mobile-nav-scrim{ background:rgba(10,7,5,.72); }
 .os-arq-row[open]{ background:#fffdf8; }
 .os-arq .progress-track{ background:rgba(42,29,20,.1); }
 .os-arq span[style*="var(--cream)"]{ color:#8a5f2a !important; }
+/* Início: join button inside the "Próximo Encontro" tile. */
+.os-join{ display:inline-block; margin-top:8px; padding:7px 14px; border-radius:999px; background:linear-gradient(135deg,#f3d6a2,#d29a52); color:#22160d; font-size:12.5px; font-weight:600; cursor:pointer; }

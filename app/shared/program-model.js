@@ -257,6 +257,9 @@ export async function loadProgramState(clientId, client) {
 export async function loadNextMeeting(clientId) {
   const { data } = await supabase.from('agenda_items').select('*')
     .eq('related_student_id', clientId).eq('status', 'upcoming')
+    // Still on (started up to 3h ago) or later — an old one nobody closed
+    // doesn't hide the real next meeting.
+    .gte('item_date', new Date(Date.now() - 3 * 3600e3).toISOString())
     .order('item_date', { ascending: true }).limit(1).maybeSingle();
   return data || null;
 }
