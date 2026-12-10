@@ -132,6 +132,22 @@ export function formatDateTime(iso) {
   return new Date(iso).toLocaleString('pt-BR', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 }
 
+// Storage paths only accept a safe subset of characters: "[assinado]",
+// accents, parentheses etc. make the upload fail (Dez 2026: a signed
+// contract "… (Anual) … [assinado].pdf" was rejected). The ORIGINAL name is
+// kept wherever it is shown; only the storage path uses this version.
+export function safeStorageFileName(name, fallback = 'arquivo') {
+  const n = String(name || '');
+  const dot = n.lastIndexOf('.');
+  const ext = dot > 0 ? n.slice(dot).toLowerCase().replace(/[^a-z0-9.]/g, '').slice(0, 10) : '';
+  const base = (dot > 0 ? n.slice(0, dot) : n)
+    .normalize('NFD').replace(/[̀-ͯ]/g, '')
+    .replace(/[^a-zA-Z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 60);
+  return `${base || fallback}${ext}`;
+}
+
 export function toast(message, { tone = 'success' } = {}) {
   const el = document.createElement('div');
   el.className = 'toast';

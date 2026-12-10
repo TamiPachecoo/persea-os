@@ -19,7 +19,7 @@ import { getCurrentProfile, signOut } from '../shared/supabase-auth.js';
 import { mergeContractTemplate } from '../shared/contract-merge.js';
 import { splitInstallments } from '../shared/installments.js';
 import { renderContractPrintHtml } from '../shared/contract-print.js';
-import { card, toast, functionErrorMessage, renderShell, emailTypoSuggestion } from '../shared/ui.js';
+import { card, toast, functionErrorMessage, renderShell, emailTypoSuggestion, safeStorageFileName } from '../shared/ui.js';
 // Reusing the same program/duration/payment-method vocabulary the rest of
 // the app already uses (CRM lead conversion, mock onboarding) — just the
 // plain constant lists/labels, nothing MockDB-stateful.
@@ -392,8 +392,19 @@ function wireCommercialTermsForm(contract, { partyInfo, client, isRevision } = {
   });
 }
 
+// Every view of the page ends with "Acordos e documentos" (any stage).
 async function render() {
+  await renderMain();
+  if (!lastClientFound) return;
+  const box = document.createElement('div');
+  box.id = 'contract-docs';
+  content.appendChild(box);
+  mountDocs().catch(() => {});
+}
+let lastClientFound = false;
+async function renderMain() {
   const { client, contract } = await load();
+  lastClientFound = !!client;
   if (!client) { content.innerHTML = card(`<p class="text-sm" style="color:var(--terracotta);">Cliente não encontrada.</p>`); return; }
   if (!contract) { content.innerHTML = card(`<p class="text-sm" style="color:var(--terracotta);">Nenhum registro de contrato para esta cliente.</p>`); return; }
 
@@ -742,20 +753,103 @@ async function render() {
     e.target.disabled = false;
     e.target.textContent = 'Verificar Assinatura';
   });
-  document.getElementById('upload').addEventListener('click', async () => {
-    const fileInput = document.getElementById('signed-file');
-    const file = fileInput.files[0];
+  document.getElementById('upload').addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    const file = document.getElementById('signed-file').files[0];
     if (!file) { toast('Escolha o arquivo assinado antes de enviar.', { tone: 'error' }); return; }
-    const path = `${clientId}/${Date.now()}-${file.name}`;
-    const { error: upErr } = await supabase.storage.from('signed-contracts').upload(path, file);
-    if (upErr) { toast(upErr.message, { tone: 'error' }); return; }
+    if (file.size > DOC_MAX_MB * 1024 * 1024) { toast(`O arquivo passa de ${DOC_MAX_MB} MB.`, { tone: 'error' }); return; }
+    btn.disabled = true; btn.textContent = 'Enviando…';
+    const done = () => { btn.disabled = false; btn.textContent = 'Enviar Contrato Assinado'; };
+    // Safe storage name (accents, brackets, parentheses break the upload);
+    // the original name is kept as signed_file_name for display/download.
+    const path = `${clientId}/${Date.now()}-${safeStorageFileName(file.name, 'contrato')}`;
+    const { error: upErr } = await supabase.storage.from('signed-contracts').upload(path, file, { contentType: file.type || 'application/pdf', upsert: false });
+    if (upErr) { toast(`Não foi possível enviar o arquivo: ${upErr.message}`, { tone: 'error' }); done(); return; }
     const { error } = await supabase.from('contracts').update({
       status: 'completed', signed_file_path: path, signed_file_name: file.name, signed_file_uploaded_at: new Date().toISOString(),
     }).eq('id', contract.id);
-    if (error) { toast(error.message, { tone: 'error' }); return; }
+    if (error) { await supabase.storage.from('signed-contracts').remove([path]); toast(`Não foi possível registrar: ${error.message}`, { tone: 'error' }); done(); return; }
     toast('Contrato assinado registrado.');
     render();
   });
+}
+
+// --- Acordos e documentos (Dez 2026) ------------------------------------
+// Commercial agreements, addenda and any other signed paper for this
+// student, uploaded by Nay or the assistant at any stage (also after the
+// contract is signed). Stored next to the contract in signed-contracts,
+// under <client>/acordos/ (team: read/write; the student: read only).
+const DOC_MAX_MB = 25;
+const DOC_DIR = () => `${clientId}/acordos`;
+// File names keep the original name after a timestamp; the storage-safe
+// version is used in the path, the original shown from the object metadata.
+async function loadDocs() {
+  const { data } = await supabase.storage.from('signed-contracts').list(DOC_DIR(), { limit: 200, sortBy: { column: 'created_at', order: 'desc' } });
+  return (data || []).filter((o) => o.name && !o.name.startsWith('.'));
+}
+const docLabel = (o) => o.metadata?.originalName || decodeURIComponent(o.name.replace(/^\d+-/, '')).replace(/-/g, ' ');
+function docsCardHtml(docs) {
+  return card(`
+    <div class="flex items-center justify-between gap-2 flex-wrap mb-1">
+      <p class="text-sm text-white/50">Acordos e documentos</p>
+      <span class="text-xs" style="color:var(--muted);">${docs.length} arquivo${docs.length === 1 ? '' : 's'}</span>
+    </div>
+    <p class="text-xs mb-3" style="color:var(--muted);">Acordos comerciais, aditivos, contrato assinado em outra plataforma… Qualquer PDF ligado a esta aluna. A Nay e a assistente podem enviar.</p>
+    ${docs.length ? `<div class="space-y-1 mb-3">${docs.map((o) => `
+      <div class="flex items-center justify-between gap-2 flex-wrap py-2" style="border-top:1px solid var(--line);">
+        <span class="text-sm" style="overflow-wrap:anywhere;">📄 ${escapeHtml(o.__label)}${o.created_at ? ` <span class="text-xs" style="color:var(--muted);">· ${new Date(o.created_at).toLocaleDateString('pt-BR')}</span>` : ''}</span>
+        <span class="flex gap-2">
+          <button type="button" class="btn-ghost" style="padding:6px 12px;font-size:12px;" data-doc-open="${escapeHtml(o.name)}">Abrir</button>
+          <button type="button" class="btn-text" style="font-size:12px;" data-doc-del="${escapeHtml(o.name)}">Remover</button>
+        </span>
+      </div>`).join('')}</div>` : ''}
+    <div class="flex items-center gap-2 flex-wrap">
+      <input type="file" id="doc-files" accept=".pdf,.doc,.docx,image/*" multiple class="field" style="max-width:340px;" />
+      <button type="button" id="doc-upload" class="btn-ghost">Enviar documento(s)</button>
+    </div>`, 'mb-6');
+}
+async function mountDocs() {
+  const mount = document.getElementById('contract-docs');
+  if (!mount) return;
+  const docs = await loadDocs();
+  // Original names live in a small index file per folder (storage metadata
+  // can't be set from the browser upload), falling back to the safe name.
+  let names = {};
+  try {
+    const { data: idx } = await supabase.storage.from('signed-contracts').download(`${DOC_DIR()}/.names.json`);
+    if (idx) names = JSON.parse(await idx.text());
+  } catch { names = {}; }
+  docs.forEach((o) => { o.__label = names[o.name] || docLabel(o); });
+  mount.innerHTML = docsCardHtml(docs);
+  const saveNames = () => supabase.storage.from('signed-contracts').upload(`${DOC_DIR()}/.names.json`, new Blob([JSON.stringify(names)], { type: 'application/json' }), { upsert: true, contentType: 'application/json' });
+  mount.querySelector('#doc-upload').addEventListener('click', async (e) => {
+    const files = [...(mount.querySelector('#doc-files').files || [])];
+    if (!files.length) { toast('Escolha o arquivo antes de enviar.', { tone: 'error' }); return; }
+    const big = files.find((f) => f.size > DOC_MAX_MB * 1024 * 1024);
+    if (big) { toast(`"${big.name}" passa de ${DOC_MAX_MB} MB.`, { tone: 'error' }); return; }
+    const btn = e.currentTarget; btn.disabled = true; btn.textContent = 'Enviando…';
+    let ok = 0;
+    for (const f of files) {
+      const name = `${Date.now()}-${safeStorageFileName(f.name, 'documento')}`;
+      const { error } = await supabase.storage.from('signed-contracts').upload(`${DOC_DIR()}/${name}`, f, { contentType: f.type || 'application/pdf', upsert: false });
+      if (error) { toast(`Não foi possível enviar "${f.name}": ${error.message}`, { tone: 'error' }); continue; }
+      names[name] = f.name; ok++;
+    }
+    if (ok) { await saveNames(); toast(ok === 1 ? 'Documento enviado.' : `${ok} documentos enviados.`); }
+    mountDocs();
+  });
+  mount.querySelectorAll('[data-doc-open]').forEach((b) => b.addEventListener('click', async () => {
+    const { data, error } = await supabase.storage.from('signed-contracts').createSignedUrl(`${DOC_DIR()}/${b.dataset.docOpen}`, 3600);
+    if (error || !data?.signedUrl) { toast('Não foi possível abrir agora.', { tone: 'error' }); return; }
+    window.open(data.signedUrl, '_blank', 'noopener');
+  }));
+  mount.querySelectorAll('[data-doc-del]').forEach((b) => b.addEventListener('click', async () => {
+    const n = b.dataset.docDel;
+    if (!confirm(`Remover "${names[n] || n}"? Isto não pode ser desfeito.`)) return;
+    const { error } = await supabase.storage.from('signed-contracts').remove([`${DOC_DIR()}/${n}`]);
+    if (error) { toast(`Não foi possível remover: ${error.message}`, { tone: 'error' }); return; }
+    delete names[n]; await saveNames(); toast('Documento removido.'); mountDocs();
+  }));
 }
 
 function escapeHtml(s) {

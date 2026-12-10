@@ -19,7 +19,7 @@
 //     the real client row).
 import { getCurrentClientContext } from '../shared/client-context.js';
 import { supabase } from '../shared/supabase-client.js';
-import { renderShell, card, toast, initClientSwitcher, formatDateTime, isValidHttpUrl, externalLinkAttrs, hublaHref } from '../shared/ui.js';
+import { renderShell, card, toast, initClientSwitcher, formatDateTime, isValidHttpUrl, externalLinkAttrs, hublaHref, safeStorageFileName as sharedSafeName } from '../shared/ui.js';
 import { loadImagesGate, imagesGateNotes } from '../shared/program-model.js';
 import { guideLabel, guideLinks } from '../shared/image-guides.js';
 
@@ -60,16 +60,7 @@ const IMAGE_EXTENSIONS = /\.(jpe?g|png|heic|heif|webp|gif)$/i;
 // a normal filesystem filename; the ORIGINAL name is still what's shown
 // to her (images.file_name keeps it verbatim) — only the Storage path
 // itself uses this sanitized version.
-function safeStorageFileName(name) {
-  const dot = name.lastIndexOf('.');
-  const ext = dot > -1 ? name.slice(dot).toLowerCase().replace(/[^a-z0-9.]/g, '') : '';
-  const base = (dot > -1 ? name.slice(0, dot) : name)
-    .normalize('NFD').replace(/[̀-ͯ]/g, '') // strip accents (á -> a)
-    .replace(/[^a-zA-Z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 60);
-  return `${base || 'imagem'}${ext}`;
-}
+const safeStorageFileName = (name) => sharedSafeName(name, 'imagem');
 
 async function handleFiles(fileList) {
   const files = Array.from(fileList);

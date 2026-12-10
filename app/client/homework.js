@@ -9,7 +9,7 @@
 // the real `mood_log` table wasn't in scope for this batch.
 import { getCurrentClientContext } from '../shared/client-context.js';
 import { supabase } from '../shared/supabase-client.js';
-import { renderShell, card, progressBar, formatDateTime, toast, showMoodPrompt, stepEyebrow, animateCount, initClientSwitcher } from '../shared/ui.js';
+import { renderShell, card, progressBar, formatDateTime, toast, showMoodPrompt, stepEyebrow, animateCount, initClientSwitcher, safeStorageFileName } from '../shared/ui.js';
 
 const __clientCtx = await getCurrentClientContext('../login.html', { page: 'homework' });
 if (!__clientCtx) throw new Error('not authorized');
@@ -153,7 +153,7 @@ async function render() {
       const task = tasks.find((t) => t.id === taskId);
       const wasCompleted = task?.status === 'completed';
       const kind = file.type.startsWith('video/') ? 'video' : 'audio';
-      const path = `${activeClientId}/homework/${taskId}/${Date.now()}-${file.name}`;
+      const path = `${activeClientId}/homework/${taskId}/${Date.now()}-${safeStorageFileName(file.name)}`;
       const { error: uploadErr } = await supabase.storage.from(BUCKET).upload(path, file);
       if (uploadErr) { toast('Não foi possível enviar a gravação.', { tone: 'error' }); return; }
       const { error: insertErr } = await supabase.from('homework_submissions').insert({
