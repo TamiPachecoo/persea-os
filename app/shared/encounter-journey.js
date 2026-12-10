@@ -21,7 +21,7 @@
 // it is attached to the encounter number, not to a position.
 import { supabase } from './supabase-client.js';
 import { ENCOUNTER_MATERIALS } from './encounter-materials.js';
-import { applicableEncounters } from './journey-skips.js';
+import { applicableEncounters, hasEncounterOverride } from './journey-skips.js';
 import { E3_DEFAULT, GUIDE_LABELS, ENSAIO_SLUG } from './image-guides.js';
 
 export const usesPerseaJourney = (client) => !!client?.program_slug?.startsWith('persea');
@@ -66,11 +66,14 @@ export async function loadPlans(clientIds) {
   const { data } = await supabase.from('client_encounter_plans').select('*').in('client_id', clientIds);
   return new Map((data || []).map((p) => [p.client_id, p]));
 }
-export async function savePlan(clientId, { encounterOrder, currentEncounter }, profileId) {
+// includedEncounters: undefined = leave as is; null/[] = back to the program
+// standard; [n…] = exactly these encounters for her.
+export async function savePlan(clientId, { encounterOrder, currentEncounter, includedEncounters }, profileId) {
   return supabase.from('client_encounter_plans').upsert({
     client_id: clientId,
     encounter_order: encounterOrder && encounterOrder.length ? encounterOrder : null,
     current_encounter: currentEncounter || null,
+    ...(includedEncounters !== undefined ? { included_encounters: includedEncounters?.length ? includedEncounters : null } : {}),
     updated_by: profileId || null,
     updated_at: new Date().toISOString(),
   }, { onConflict: 'client_id' });
@@ -140,9 +143,12 @@ export function orderDefs(defs, order) {
 
 // Her encounters, in her order. Persea: tier + skipped phases (see
 // journey-skips.js). Other programs (Ascensão) have no premium encounters.
+// Her client row + her plan's choices, as applicableEncounters reads them.
+export const planClient = (client, plan) => ({ ...client, _encounter_order: plan?.encounter_order, _included_encounters: plan?.included_encounters });
 export function clientSequence(defs, client, plan) {
-  const base = usesPerseaJourney(client)
-    ? applicableEncounters(defs, client)
+  const c = planClient(client, plan);
+  const base = usesPerseaJourney(client) || hasEncounterOverride(c)
+    ? applicableEncounters(defs, c)
     : (defs || []).filter((d) => !d.premium_only);
   return orderDefs(base, plan?.encounter_order);
 }
@@ -336,7 +342,8 @@ export function studentTitler(nodes, refs = null) {
 // before it (a checklist, never a lock) and what she receives there.
 // Used on her home (program.js) and on Encontros (encontros.js).
 export async function loadStudentTimeline(clientId, client, { programState = null, completedCount = null } = {}) {
-  if (!usesPerseaJourney(client)) return null;
+  // Persea, and Ascensão da Marca (its encounters are chosen per student).
+  if (!usesPerseaJourney(client) && client?.program_slug !== 'ascensao-marca') return null;
   try {
     const { loadProgramState } = await import('./program-model.js');
     const [baseRefs, plan, state, counts] = await Promise.all([

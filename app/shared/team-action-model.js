@@ -30,7 +30,7 @@
 import { supabase } from './supabase-client.js';
 import { getLatestAttempt } from './archetype-model.js';
 import { formatDateTime } from './ui.js';
-import { applicableEncounters, skippedPhaseSet } from './journey-skips.js';
+import { applicableEncounters, skippedPhaseSet, hasEncounterOverride } from './journey-skips.js';
 import { loadPlan, positionOf } from './encounter-journey.js';
 
 // Real gap found live (Ascensão da Marca): this whole module is built on
@@ -65,7 +65,7 @@ export async function computeTeamNextStep(client, clientId) {
   // (client_encounter_plans), so "next" is the Nth one that applies — or
   // the encounter Nay marked as current.
   const { data: allDefs } = await supabase.from('encounter_defs').select('*').order('number');
-  const sequence = applicableEncounters(allDefs, { ...client, _encounter_order: plan?.encounter_order });
+  const sequence = applicableEncounters(allDefs, { ...client, _encounter_order: plan?.encounter_order, _included_encounters: plan?.included_encounters });
   const nextDef = positionOf(sequence, (completedMeetings || []).length, plan).def;
 
   if (!nextDef) {
@@ -123,16 +123,18 @@ export async function loadEncounterJourney(client, clientId) {
   // order Nay chose for her; those skipped are still listed, marked
   // 'skipped', so Nay sees what was left out. A manual "current encounter"
   // (client_encounter_plans.current_encounter) moves the position.
-  const applicable = applicableEncounters(defs, { ...client, _encounter_order: plan?.encounter_order });
+  const pc = { ...client, _encounter_order: plan?.encounter_order, _included_encounters: plan?.included_encounters };
+  const applicable = applicableEncounters(defs, pc);
+  const chosen = hasEncounterOverride(pc);
   const completedCount = positionOf(applicable, (completedMeetings || []).length, plan).index;
   const skipped = skippedPhaseSet(client);
   const rank = (def) => { const i = applicable.findIndex((d) => d.number === def.number); return i === -1 ? 100 + def.number : i; };
 
   return (defs || [])
-    .filter((def) => client.tier === 'premium' || !def.premium_only)
+    .filter((def) => (chosen ? applicable.some((d) => d.number === def.number) : client.tier === 'premium' || !def.premium_only))
     .sort((a, b) => rank(a) - rank(b))
     .map((def) => {
-      if (skipped.has(Number(def.phase))) return { ...def, status: 'skipped' };
+      if (!chosen && skipped.has(Number(def.phase))) return { ...def, status: 'skipped' };
       const pos = applicable.findIndex((d) => d.number === def.number) + 1;
       if (pos <= completedCount) return { ...def, status: 'completed' };
       if (pos === completedCount + 1) {

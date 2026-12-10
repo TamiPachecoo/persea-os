@@ -911,6 +911,7 @@ function osEncounterPlanHtml(client, refs, plan, journey) {
   const byNumber = new Map((journey || []).map((e) => [e.number, e]));
   const inSeq = new Set(seq.map((d) => d.number));
   const outside = refs.defs.filter((d) => !inSeq.has(d.number));
+  const chosen = !!plan?.included_encounters?.length || client.program_slug === 'ascensao-marca';
   const offer = (d) => {
     const hw = homeworkFor(d.number, refs, encounterCtx?.activityStatus);
     const del = teamDeliverablesFor(d.number, refs);
@@ -954,6 +955,7 @@ function osEncounterPlanHtml(client, refs, plan, journey) {
                 ${['scheduled', 'pending', 'waiting_on_client'].includes(j.status) ? `<button type="button" class="os-paper-btn os-plan-done-btn" data-plan-done="${d.number}" title="Marcar este encontro como realizado">✓ Concluído</button>` : ''}
                 <button type="button" class="os-paper-btn" data-plan-open="${d.number}">Ver tudo</button>
                 <button type="button" class="os-paper-btn" data-plan-edit="${d.number}" title="Escolher o que ela precisa enviar e o que você entrega neste encontro">✎ ${isCustomEncounter(d.number, refs) ? 'Editar' : 'Personalizar'}</button>
+                ${j.status !== 'completed' && seq.length > 1 ? `<button type="button" class="os-paper-btn" data-plan-remove="${d.number}" title="Tirar este encontro da jornada dela">✕ Tirar</button>` : ''}
                 <span class="os-plan-move"><button type="button" class="enc-order-btn" data-order-move="-1" aria-label="Subir E${d.number}" ${i === 0 ? 'disabled' : ''}>↑</button><button type="button" class="enc-order-btn" data-order-move="1" aria-label="Descer E${d.number}" ${i === seq.length - 1 ? 'disabled' : ''}>↓</button></span>
               </div>
             </div>`;
@@ -962,10 +964,14 @@ function osEncounterPlanHtml(client, refs, plan, journey) {
         ${outside.length ? `
           <p class="os-paper-kicker mt-5 mb-2" style="font-size:13px;">Fora da jornada dela</p>
           ${outside.map((d) => `
-            <details class="os-plan-row os-plan-out">
-              <summary><span class="os-plan-name"><b>E${d.number}</b> — ${escHtml(d.name)}</span><span class="os-plan-status">${d.premium_only && client.tier !== 'premium' ? 'Só no Premium' : 'Fase pulada'}</span></summary>
-              <div class="os-plan-detail">${offer(d)}</div>
-            </details>`).join('')}` : ''}
+            <div class="os-plan-row os-plan-later">
+              <details class="os-plan-body os-plan-out">
+                <summary><span class="os-plan-name"><b>E${d.number}</b> — ${escHtml(d.name)}</span><span class="os-plan-status">${chosen ? 'Não incluído para ela' : d.premium_only && client.tier !== 'premium' ? 'Só no Premium' : 'Fase pulada'}</span></summary>
+                <div class="os-plan-detail">${offer(d)}</div>
+              </details>
+              <div class="os-plan-actions"><button type="button" class="os-paper-btn" data-plan-include="${d.number}" title="Incluir este encontro na jornada dela">+ Incluir</button></div>
+            </div>`).join('')}` : ''}
+        <p class="os-paper-sub mt-3" style="font-size:12.5px;">${seq.length} encontro${seq.length === 1 ? '' : 's'} na jornada dela · ${plan?.included_encounters?.length ? 'escolhidos para ela' : 'padrão do programa'}. Use “+ Incluir” e “✕ Tirar” para mudar quantos e quais encontros ela tem.${plan?.included_encounters?.length ? ' <button type="button" class="btn-text" data-plan-included-reset style="font-size:12.5px;">Voltar ao padrão do programa</button>' : ''}</p>
         <div class="flex items-end justify-between gap-3 mt-5 flex-wrap">
           <div>
             <label class="os-paper-sub block mb-1">Encontro atual</label>
@@ -2302,7 +2308,7 @@ function nextEncounterDef(m, encontros) {
   if (!n) return null;
   // Her own sequence (tier + skipped phases + the order Nay chose for her):
   // after E2, E4 if Fase 2 is skipped; after E1, E3 if Nay moved E3 up.
-  const seq = applicableEncounters(encontros.encounterDefs, currentClient);
+  const seq = clientSequence(encontros.encounterDefs, currentClient, encounterCtx?.plan);
   const i = seq.findIndex((d) => d.number === n);
   return i >= 0 ? (seq[i + 1] || null) : (seq.find((d) => d.number > n) || null);
 }
@@ -3749,6 +3755,23 @@ async function render() {
   if (encontros) {
     wireEncontrosTab(encontros); wireMaterialSlots(encontros.materials);
     wireEncounterTrack(content);
+    const setIncluded = async (numbers, msg) => {
+      const plan = encounterCtx?.plan || null;
+      const { error } = await savePlan(clientId, { encounterOrder: plan?.encounter_order || null, currentEncounter: plan?.current_encounter || null, includedEncounters: numbers }, profile.id);
+      if (error) { toast(`Não foi possível salvar: ${error.message}`, { tone: 'error' }); return; }
+      toast(msg); render();
+    };
+    const currentSeq = () => clientSequence(encRefs.defs, client, encounterCtx?.plan).map((d) => d.number);
+    content.querySelectorAll('[data-plan-include]').forEach((b) => b.addEventListener('click', () => {
+      const n = Number(b.dataset.planInclude);
+      setIncluded([...currentSeq(), n], `E${n} incluído na jornada dela.`);
+    }));
+    content.querySelectorAll('[data-plan-remove]').forEach((b) => b.addEventListener('click', () => {
+      const n = Number(b.dataset.planRemove);
+      if (!confirm(`Tirar E${n} da jornada de ${client.full_name.split(' ')[0]}? Dá para incluir de volta depois.`)) return;
+      setIncluded(currentSeq().filter((x) => x !== n), `E${n} saiu da jornada dela.`);
+    }));
+    content.querySelector('[data-plan-included-reset]')?.addEventListener('click', () => setIncluded(null, 'Encontros de volta ao padrão do programa.'));
     content.querySelectorAll('[data-plan-done]').forEach((b) => b.addEventListener('click', () => { const d = (journey || []).find((x) => x.number === Number(b.dataset.planDone)) || encRefs.defByNumber.get(Number(b.dataset.planDone)); if (d) markEncounterDone(d); }));
     content.querySelectorAll('[data-plan-schedule]').forEach((b) => b.addEventListener('click', () => { const d = (journey || []).find((x) => x.number === Number(b.dataset.planSchedule)) || encRefs.defByNumber.get(Number(b.dataset.planSchedule)); if (d) openScheduleNextModal(d); }));
     content.querySelectorAll('[data-plan-edit]').forEach((b) => b.addEventListener('click', (e) => { e.preventDefault(); openEncounterContentEditor(Number(b.dataset.planEdit)); }));

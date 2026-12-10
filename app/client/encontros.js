@@ -557,7 +557,7 @@ async function render() {
   const items = (itemsRaw || []).filter((it) => MEETING_TYPES.has(it.type));
   const ids = items.map((it) => it.id);
 
-  const usesJourney = !!__clientCtx.client?.program_slug?.startsWith('persea');
+  const usesJourney = !!__clientCtx.client?.program_slug?.startsWith('persea') || __clientCtx.client?.program_slug === 'ascensao-marca';
   const [{ data: recordingRows }, { data: driveArtifactsRaw }, { data: looseFiles }, { data: encounterDefs }] = await Promise.all([
     ids.length ? supabase.from('meeting_recordings').select('*').in('agenda_item_id', ids) : Promise.resolve({ data: [] }),
     ids.length ? supabase.from('google_meet_drive_artifacts').select('*').in('agenda_item_id', ids).is('ignored_at', null) : Promise.resolve({ data: [] }),
@@ -567,7 +567,9 @@ async function render() {
   const track = await loadStudentTrack(items);
   if (track) tt = studentTitler(track.nodes, track.refs);
   const encounterRequestsHtml = await renderEncounterRequestsCardReal();
-  const planned = applicableEncounters(encounterDefs || [], __clientCtx.client);
+  // Her encounters as Nay set them (order + which ones are included).
+  const { data: myPlan } = await supabase.from('client_encounter_plans').select('encounter_order, included_encounters').eq('client_id', clientId).maybeSingle();
+  const planned = applicableEncounters(encounterDefs || [], { ...__clientCtx.client, _encounter_order: myPlan?.encounter_order, _included_encounters: myPlan?.included_encounters });
   const recordingByAgendaId = new Map((recordingRows || []).map((r) => [r.agenda_item_id, r]));
   encounterMaterials = await loadEncounterMaterials(supabase, clientId);
   const sharedPaths = items.flatMap((it) => (it.shared_files || []).map((f) => f.path));

@@ -20,9 +20,20 @@ export function isActivitySkipped(client, slug, phaseId) {
 // client._encounter_order (set by callers from client_encounter_plans — see
 // shared/encounter-journey.js) is the order Nay chose for this student;
 // without it the default E1, E2, E3… order is kept.
+// Ascensão da Marca: 2 individual encounters by contract (Dez 2026).
+export const ASCENSAO_MARCA_DEFAULT_ENCOUNTERS = [1, 2];
+// client._included_encounters (client_encounter_plans.included_encounters)
+// is the list Nay chose for this student; it replaces the program standard.
+export function hasEncounterOverride(client) {
+  return !!client?._included_encounters?.length || client?.program_slug === 'ascensao-marca';
+}
 export function applicableEncounters(defs, client) {
   const s = skippedPhaseSet(client);
-  const list = (defs || []).filter((d) => (client?.tier === 'premium' || !d.premium_only) && !s.has(Number(d.phase)));
+  const inc = client?._included_encounters?.length ? client._included_encounters.map(Number)
+    : client?.program_slug === 'ascensao-marca' ? ASCENSAO_MARCA_DEFAULT_ENCOUNTERS : null;
+  const list = inc
+    ? (defs || []).filter((d) => inc.includes(Number(d.number)))
+    : (defs || []).filter((d) => (client?.tier === 'premium' || !d.premium_only) && !s.has(Number(d.phase)));
   const order = client?._encounter_order;
   if (!order?.length) return list;
   const idx = new Map(order.map((n, i) => [Number(n), i]));
