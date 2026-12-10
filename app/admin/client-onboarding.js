@@ -1131,7 +1131,7 @@ function journeyControlCard(client, state) {
   const phases = state.phases;
   return card(`
     <p class="text-sm text-white/50 mb-1">Fases da jornada</p>
-    <p class="text-xs text-white/30 mb-4">Mude a fase atual a cada avanço. Marque uma fase como pulada se ela não fizer parte deste caso: os encontros, atividades e entregas dessa fase saem da jornada${skipped.has(IMAGE_PHASE) ? '' : ' (pular a Fase 2 também tira a Análise da Imagem Atual, o Upload das Imagens e o Projeto de Imagem)'}.</p>
+    <p class="text-xs text-white/30 mb-4">Mude a fase atual a cada avanço. Marque uma fase como pulada se ela não fizer parte deste caso: os encontros, atividades e entregas dessa fase saem da jornada${skipped.has(IMAGE_PHASE) ? '' : ' (pular a Fase 2 também tira o Guia Imagético, o Upload das Imagens e o Projeto de Imagem)'}.</p>
     <form id="journey-control" class="space-y-4">
       <div>
         <label class="text-xs text-white/40 block mb-1">Fase atual</label>

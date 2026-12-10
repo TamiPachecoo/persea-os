@@ -265,7 +265,7 @@ const MOBILE_NAV_CONFIG = {
       ['questionnaire.html', 'Diagnóstico Estratégico de Entrada'],
       ['arquetipos.html', 'Arquétipos'],
       ['business-survey.html', 'Negócios'],
-      ['activity-guide.html', 'Análise da Imagem Atual'],
+      ['activity-guide.html', 'Guia Imagético'],
     ],
   },
   admin: {

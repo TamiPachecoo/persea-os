@@ -17,15 +17,18 @@ import { supabase } from '../shared/supabase-client.js';
 import { renderShell, card, toast, initClientSwitcher, isValidAssetSrc, assetLinkAttrs, formatDate } from '../shared/ui.js';
 import { setVisualSet } from '../shared/archetype-model.js';
 
-// Masculine version of the guide (Dez 2026): same 13 pages with male
-// references and wording, bundled next to the published (feminine) one.
-// Shown to students who chose the masculine version (client_archetype_
-// settings.visual_set — the same choice as the Arquétipos results); anyone
-// can switch at the top. Choosing here before the archetype test also sets
-// that preference.
-const toMale = (url) => String(url || '')
-  .replace('/guia-atividades-pages/', '/guia-atividades-pages-masculino/')
-  .replace('analise-da-imagem-atual.pdf', 'analise-da-imagem-atual-masculino.pdf');
+// Guia Imagético (Dez 2026): a feminine and a masculine version, each its own
+// row in activity_guide_versions (audience 'female' | 'male', the current one
+// per audience). Shown by the student's choice (client_archetype_settings.
+// visual_set — the same as the Arquétipos results); anyone can switch at the
+// top, and a first choice here becomes that preference.
+async function currentVersion(audience) {
+  const r = await supabase.from('activity_guide_versions').select('*').eq('is_current', true).eq('audience', audience).limit(1);
+  if (!r.error) return r.data?.[0] || null;
+  // Before the audience column existed: the single current (feminine) guide.
+  const { data } = await supabase.from('activity_guide_versions').select('*').eq('is_current', true).order('published_at', { ascending: false }).limit(1);
+  return audience === 'female' ? data?.[0] || null : null;
+}
 let guideSet = null; // 'female' | 'male'
 let savedSet = null;
 
@@ -33,16 +36,16 @@ const __clientCtx = await getCurrentClientContext('../login.html', { page: 'acti
 if (!__clientCtx) throw new Error('not authorized');
 const clientId = __clientCtx.clientId;
 const client = __clientCtx.client;
-document.body.innerHTML = renderShell({ role: 'client', program: __clientCtx?.client?.program_slug, active: 'program.html', title: 'Análise da Imagem Atual' });
+document.body.innerHTML = renderShell({ role: 'client', program: __clientCtx?.client?.program_slug, active: 'program.html', title: 'Guia Imagético' });
 initClientSwitcher();
 const content = document.getElementById('app-content');
 
 function flipbookMarkup(pages) {
   return `
     <div class="book-wrap">
-      <div class="book-stage" id="book-stage" tabindex="0" aria-label="Análise da Imagem Atual — use as setas para virar as páginas">
+      <div class="book-stage" id="book-stage" tabindex="0" aria-label="Guia Imagético — use as setas para virar as páginas">
         <div class="book-page book-page-under"><img src="${pages[0]}" alt="" /></div>
-        <div class="book-page book-page-flip" id="book-flip"><img src="${pages[0]}" alt="Página 1 do guia Análise da Imagem Atual" /></div>
+        <div class="book-page book-page-flip" id="book-flip"><img src="${pages[0]}" alt="Página 1 do Guia Imagético" /></div>
         <div class="book-edge book-edge-right" aria-hidden="true"></div>
         <button type="button" class="book-nav book-prev" id="book-prev" aria-label="Página anterior"><span>&lsaquo;</span></button>
         <button type="button" class="book-nav book-next" id="book-next" aria-label="Próxima página"><span>&rsaquo;</span></button>
@@ -79,7 +82,7 @@ function initFlipbook(pages) {
   function paintStatic() {
     underImg.src = pages[index];
     flipImg.src = pages[index];
-    flipImg.alt = `Página ${index + 1} do guia Análise da Imagem Atual`;
+    flipImg.alt = `Página ${index + 1} do Guia Imagético`;
     flip.style.transition = 'none';
     flip.classList.remove('origin-right');
     flip.style.transform = 'rotateY(0deg)';
@@ -150,12 +153,12 @@ async function render() {
     guideSet = savedSet || 'female';
   }
   const male = guideSet === 'male';
-  const { data: version } = await supabase.from('activity_guide_versions').select('*').eq('is_current', true).maybeSingle();
+  const version = (await currentVersion(guideSet)) || (male ? await currentVersion('female') : null);
   const { data: pageRows } = version
     ? await supabase.from('activity_guide_pages').select('*').eq('guide_version_id', version.id).order('page_number')
     : { data: [] };
-  const pages = (pageRows || []).map((p) => (male ? toMale(p.image_url) : p.image_url)).filter(Boolean);
-  const pdfUrl = male ? toMale(version?.pdf_url) : version?.pdf_url;
+  const pages = (pageRows || []).map((p) => p.image_url).filter(Boolean);
+  const pdfUrl = version?.pdf_url;
   const acknowledged = !!client.guide_acknowledged;
   const hasPages = pages.length > 0;
   const pdfOk = isValidAssetSrc(pdfUrl);
@@ -181,7 +184,7 @@ async function render() {
         <div class="flex flex-wrap items-center justify-center gap-3 mt-6">
           ${pdfOk ? `
             <a ${assetLinkAttrs(pdfUrl)} class="btn-primary" style="padding:9px 18px;font-size:12.5px;">Ver PDF completo ↗</a>
-            <a href="${pdfUrl}" download="Análise da Imagem Atual${male ? ' (masculino)' : ''} — PERSEA.pdf" class="btn-ghost">Baixar PDF</a>
+            <a href="${pdfUrl}" download="Guia Imagético${male ? ' (masculino)' : ''} — PERSEA.pdf" class="btn-ghost">Baixar PDF</a>
           ` : ''}
         </div>
         <p class="text-xs text-white/20 mt-4 text-center">Versão ${version.version}${version.published_at ? ` · publicada em ${formatDate(version.published_at)}` : ''}</p>

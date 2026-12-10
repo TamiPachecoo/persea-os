@@ -174,9 +174,9 @@ function renderLocked() {
     ${card(`
       <p class="text-xs uppercase mb-2" style="color:var(--terracotta);letter-spacing:.24em;">Upload das Imagens</p>
       <p class="text-xl font-serif mb-3">🔒 ${gateNotes.locked}</p>
-      <p class="text-sm text-white/60 mb-2 max-w-xl" style="line-height:1.7;">O envio das suas imagens abre logo depois do nosso primeiro encontro. Enquanto isso, você já pode ler a <b>Análise da Imagem Atual</b> para saber como registrar e preparar as fotos.</p>
+      <p class="text-sm text-white/60 mb-2 max-w-xl" style="line-height:1.7;">O envio das suas imagens abre logo depois do nosso primeiro encontro. Enquanto isso, você já pode ler o <b>Guia Imagético</b> para saber como registrar e preparar as fotos.</p>
       <p class="text-sm mb-5 max-w-xl" style="color:var(--gold);">${gateNotes.deadline}</p>
-      <a href="activity-guide.html" class="btn-primary" style="padding:9px 18px;font-size:12.5px;">Ver Análise da Imagem Atual</a>
+      <a href="activity-guide.html" class="btn-primary" style="padding:9px 18px;font-size:12.5px;">Ver Guia Imagético</a>
     `)}`;
 }
 
@@ -213,7 +213,7 @@ async function render() {
     ${card(`
       <div class="flex items-center justify-between mb-3">
         <p class="text-sm text-white/50">Antes de enviar</p>
-        <a href="activity-guide.html" class="btn-text">Ver Análise da Imagem Atual</a>
+        <a href="activity-guide.html" class="btn-text">Ver Guia Imagético</a>
       </div>
       <p class="text-xs text-white/30">O guia mostra como enquadrar, iluminar e preparar as fotos antes do envio.</p>
     `, 'mb-6')}

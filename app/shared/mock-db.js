@@ -205,7 +205,7 @@ export const PROGRAM_ACTIVITIES = [
     description: 'Perguntas rápidas sobre como você cobra hoje e o que gostaria de estar cobrando — direciona o seu Encontro 2.', route: 'business-survey.html',
   },
   {
-    slug: 'activity-guide', title: 'Análise da Imagem Atual', activityType: 'document', displayOrder: 4,
+    slug: 'activity-guide', title: 'Guia Imagético', activityType: 'document', displayOrder: 4,
     description: 'Veja como preparar e fotografar as imagens que serão analisadas pela equipe.', route: 'activity-guide.html',
   },
   {
@@ -1927,7 +1927,7 @@ const PROGRAM_ACTIVITY_PRIMARY_ACTION = {
   'brand-extraction': { not_started: 'Iniciar Diagnóstico Estratégico de Entrada', in_progress: 'Continuar Diagnóstico Estratégico de Entrada', completed: 'Ver Diagnóstico Estratégico de Entrada' },
   'archetype-test': { not_started: 'Iniciar teste', in_progress: 'Continuar teste', completed: 'Ver meu resultado' },
   'business-survey': { not_started: 'Responder pesquisa', completed: 'Ver minhas respostas' },
-  'activity-guide': { not_started: 'Ver Análise da Imagem Atual', completed: 'Ver Análise da Imagem Atual' },
+  'activity-guide': { not_started: 'Ver Guia Imagético', completed: 'Ver Guia Imagético' },
   'initial-images': {
     not_started: 'Enviar imagens', in_progress: 'Continuar envio de imagens', submitted: 'Ver imagens enviadas',
     in_analysis: 'Ver imagens enviadas', novas_solicitadas: 'Enviar novas imagens', completed: 'Ver imagens aprovadas',
