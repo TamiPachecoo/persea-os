@@ -4,7 +4,7 @@
 // Nota Fiscal for a payment and have it land on the client's own profile —
 // see MockDB.issueInvoice, which now accepts a real uploaded file.
 import { MockDB, NF_STATUS_LABEL, PAYMENT_METHOD_LABEL, PAYMENT_STATUS_LABEL } from '../shared/mock-db.js';
-import { renderShell, card, toast, formatDate, isValidAssetSrc, assetLinkAttrs, isValidHttpUrl, externalLinkAttrs, brl, isProductionEnvironment } from '../shared/ui.js';
+import { renderShell, card, toast, formatDate, isValidAssetSrc, assetLinkAttrs, isValidHttpUrl, externalLinkAttrs, brl, isProductionEnvironment, safeStorageFileName } from '../shared/ui.js';
 import { requireProfile } from '../shared/supabase-auth.js';
 import { supabase } from '../shared/supabase-client.js';
 
@@ -96,7 +96,7 @@ async function renderReal() {
       if (!file) return;
       if (file.size > 8 * 1024 * 1024) { toast('Arquivo passa de 8MB.', { tone: 'error' }); e.target.value = ''; return; }
       const [clientId, paymentId] = input.dataset.nfUpload.split(':');
-      const path = `${clientId}/invoices/${paymentId}-${Date.now()}-${file.name}`;
+      const path = `${clientId}/invoices/${paymentId}-${Date.now()}-${safeStorageFileName(file.name)}`;
       const { error: uploadErr } = await supabase.storage.from(BUCKET).upload(path, file);
       if (uploadErr) { toast('Não foi possível enviar o arquivo agora.', { tone: 'error' }); return; }
       const { error } = await supabase.from('payment_invoices').upsert({
