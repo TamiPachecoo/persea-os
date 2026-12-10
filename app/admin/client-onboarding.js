@@ -2341,6 +2341,58 @@ async function markEncounterDone(def) {
   render();
 }
 
+// Encontros em dupla (Dez 2026): students from the same company who go
+// through the same encounters together. Linking (database functions
+// link_/unlink_encounter_partner) gives them one shared plan, and every
+// meeting booked for one is booked for all, kept in sync by the database.
+async function loadPairData(c) {
+  const [{ data: all }, partnersRes] = await Promise.all([
+    supabase.from('clients').select('id, full_name, status, is_demo, encounter_group_id').order('full_name'),
+    c.encounter_group_id ? supabase.from('clients').select('id, full_name').eq('encounter_group_id', c.encounter_group_id).neq('id', c.id) : Promise.resolve({ data: [] }),
+  ]);
+  const partners = partnersRes.data || [];
+  const taken = new Set(partners.map((p) => p.id));
+  const options = (all || []).filter((x) => x.id !== c.id && !taken.has(x.id) && !x.is_demo && x.status !== 'archived');
+  return { partners, options };
+}
+function pairCardHtml(c, { partners, options }) {
+  const first = escHtml(c.full_name.split(' ')[0]);
+  return `
+    <section class="os-paper mb-6">
+      <h2 class="os-paper-title">Encontros em dupla</h2>
+      <p class="os-paper-sub">${partners.length
+        ? `${first} faz os encontros junto com <b>${partners.map((p) => escHtml(p.full_name)).join('</b> e <b>')}</b>: um só plano de encontros e cada encontro agendado, concluído ou remarcado vale para todas. O convite do Google vai para todas.`
+        : `Se ${first} faz os encontros junto com outra pessoa da mesma empresa, vincule aqui: elas passam a ter um só plano de encontros (o de ${first}) e cada encontro marcado vale para as duas.`}</p>
+      ${partners.length ? `<div class="flex gap-2 flex-wrap mt-3">${partners.map((p) => `<a class="os-paper-btn" href="client-onboarding.html?id=${escHtml(p.id)}&tab=encontros">${escHtml(p.full_name)} →</a>`).join('')}<button type="button" class="os-paper-btn" data-pair-unlink>Desfazer dupla de ${first}</button></div>` : ''}
+      <form id="pair-form" class="flex items-center gap-2 flex-wrap mt-3">
+        <select name="partner" class="field text-sm" style="width:auto;max-width:100%;" required>
+          <option value="">${partners.length ? 'Incluir mais alguém…' : 'Escolher a outra aluna…'}</option>
+          ${options.map((o) => `<option value="${escHtml(o.id)}">${escHtml(o.full_name)}${o.encounter_group_id ? ' (já em outra dupla)' : ''}</option>`).join('')}
+        </select>
+        <button type="submit" class="btn-primary" style="padding:9px 18px;font-size:12.5px;">Vincular</button>
+      </form>
+      <p class="os-paper-sub mt-2" style="font-size:12.5px;">Vale para os encontros agendados daqui em diante. Projeto de imagem e materiais pessoais continuam separados.</p>
+    </section>`;
+}
+function wirePairCard(root, c) {
+  root.querySelector('#pair-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const sel = e.target.partner; const pid = sel.value;
+    if (!pid) return;
+    const name = sel.options[sel.selectedIndex].text.replace(/ \(já em outra dupla\)$/, '');
+    if (!confirm(`Vincular ${name} aos encontros de ${c.full_name}?\n\nO plano de encontros de ${c.full_name.split(' ')[0]} passa a valer para as duas, e os próximos encontros agendados serão juntos.`)) return;
+    const { error } = await supabase.rpc('link_encounter_partner', { p_client: c.id, p_partner: pid });
+    if (error) { toast(`Não foi possível vincular: ${error.message}`, { tone: 'error' }); return; }
+    toast('Dupla criada: os encontros agora são juntos.'); render();
+  });
+  root.querySelector('[data-pair-unlink]')?.addEventListener('click', async () => {
+    if (!confirm(`Desfazer a dupla? ${c.full_name.split(' ')[0]} volta a ter encontros só dela (os já agendados continuam como estão).`)) return;
+    const { error } = await supabase.rpc('unlink_encounter_partner', { p_client: c.id });
+    if (error) { toast(`Não foi possível desfazer: ${error.message}`, { tone: 'error' }); return; }
+    toast('Dupla desfeita.'); render();
+  });
+}
+
 async function openScheduleNextModal(next) {
   const title = `E${next.number} — ${next.name}`;
   const { el, close } = openModal({
@@ -3576,6 +3628,7 @@ async function render() {
   encounterCtx = { refs: encRefs, plan: encPlan, activityStatus: activityStatusFromProgramState(state), journey };
   const encontros = activeTab === 'encontros' ? await loadEncontros() : null;
   const reqData = encontros ? await Promise.all([loadOpenRequests(clientId), checkpointBalance(client)]).then(([list, bal]) => ({ list, bal })) : null;
+  const pairData = encontros ? await loadPairData(client) : null;
   jornadaMaterials = activeTab === 'jornada' ? headerMaterials : null;
   const extraction = activeTab === 'questionarios' ? await loadExtraction() : null;
   const retroList = activeTab === 'questionarios' ? await loadRetrospectives() : null;
@@ -3600,7 +3653,7 @@ async function render() {
       <div id="client-team-tasks"></div>
       ${journey?.length ? '' : programSummaryHtml}
     `,
-    encontros: encontros ? `${reqData ? studentRequestsCardHtml(reqData.list, reqData.bal, { canEditCheckpoints: !isAssistant }) : ''}${osEncounterPlanHtml(client, encRefs, encPlan, journey)}${encontrosTabHtml(encontros, imageProject)}${journeyControlCard(client, state)}` : '',
+    encontros: encontros ? `${pairData ? pairCardHtml(client, pairData) : ''}${reqData ? studentRequestsCardHtml(reqData.list, reqData.bal, { canEditCheckpoints: !isAssistant }) : ''}${osEncounterPlanHtml(client, encRefs, encPlan, journey)}${encontrosTabHtml(encontros, imageProject)}${journeyControlCard(client, state)}` : '',
     // Pesquisa de Precificação lives here now (Nov 2026 feedback) — the
     // business survey + Análise de Valor answers, admin only, below the
     // other questionnaires instead of in a pill of its own.
@@ -3775,6 +3828,7 @@ async function render() {
     }));
     content.querySelector('[data-plan-included-reset]')?.addEventListener('click', () => setIncluded(null, 'Encontros de volta ao padrão do programa.'));
     if (reqData) wireRequests(content, reqData.list, () => render(), { clientId });
+    if (pairData) wirePairCard(content, client);
     content.querySelectorAll('[data-plan-done]').forEach((b) => b.addEventListener('click', () => { const d = (journey || []).find((x) => x.number === Number(b.dataset.planDone)) || encRefs.defByNumber.get(Number(b.dataset.planDone)); if (d) markEncounterDone(d); }));
     content.querySelectorAll('[data-plan-schedule]').forEach((b) => b.addEventListener('click', () => { const d = (journey || []).find((x) => x.number === Number(b.dataset.planSchedule)) || encRefs.defByNumber.get(Number(b.dataset.planSchedule)); if (d) openScheduleNextModal(d); }));
     content.querySelectorAll('[data-plan-edit]').forEach((b) => b.addEventListener('click', (e) => { e.preventDefault(); openEncounterContentEditor(Number(b.dataset.planEdit)); }));

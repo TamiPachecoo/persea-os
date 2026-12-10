@@ -1602,3 +1602,5 @@ body.os-staff .mobile-nav-scrim{ background:rgba(10,7,5,.72); }
 /* Início: 4th tile ("Precisa de um encontro?") takes its own row. */
 .os-cstats > .os-cstat:nth-child(4){ grid-column:1/-1; padding-top:14px; padding-bottom:14px; }
 .os-cstats > .os-cstat:nth-child(4)::before{ left:20px; right:20px; top:0; bottom:auto; width:auto; height:1px; }
+/* Encontros em dupla: fields on the cream paper. */
+#pair-form .field{ background:#fffdf8; color:#2a1d14; border-color:rgba(42,29,20,.22); }

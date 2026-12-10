@@ -787,7 +787,7 @@ function buildItemsByDayReal(items) {
     // leaves the calendar; remarcados wait in "Aguardando nova data".
     if (['rescheduled', 'cancelled'].includes(it.status)) return;
     const key = dateKey(new Date(it.item_date));
-    (byDay[key] || (byDay[key] = [])).push({ id: it.id, date: it.item_date, title: it.title, type: it.type, status: it.status, confirmation: it.confirmation_status });
+    (byDay[key] || (byDay[key] = [])).push({ id: it.id, date: it.item_date, title: it._together ? `${it.title} · ${it._together}` : it.title, type: it.type, status: it.status, confirmation: it.confirmation_status });
   });
   googleEvents.forEach((e) => {
     const key = dateKeyForGoogleEvent(e);
@@ -857,7 +857,7 @@ function awaitingRescheduleCard(list, clients) {
     <div class="space-y-2">${list.map((it) => `
       <div class="flex items-center justify-between gap-3 flex-wrap py-2" style="border-top:1px solid var(--line);">
         <div style="min-width:0;">
-          <p class="text-sm">${escapeHtml(names.get(it.related_student_id) || 'Sem aluna')} · ${escapeHtml(it.title || 'Encontro')}</p>
+          <p class="text-sm">${escapeHtml(it._together || names.get(it.related_student_id) || 'Sem aluna')} · ${escapeHtml(it.title || 'Encontro')}</p>
           <p class="text-xs" style="color:var(--muted);">Estava marcado para ${formatDateTime(it.item_date)}</p>
         </div>
         <div class="flex gap-2">
@@ -1260,7 +1260,7 @@ async function buildWeekItems(items, clients) {
   const names = new Map(clients.map((c) => [c.id, c.full_name]));
   const linked = new Set(items.map((it) => it.google_event_id).filter(Boolean));
   const mine = items.filter((it) => it.assigned_to !== 'assistant' && !['cancelled', 'rescheduled'].includes(it.status)).map((it) => ({
-    key: `i:${it.id}`, id: it.id, title: it.title, date: it.item_date, student: names.get(it.related_student_id) || null,
+    key: `i:${it.id}`, id: it.id, title: it.title, date: it.item_date, student: it._together || names.get(it.related_student_id) || null,
     conf: it.confirmation_status || null, done: it.status === 'completed', link: it.online_link,
   }));
   const gev = googleEvents.filter((e) => !e.all_day && e.start && !linked.has(e.id));
@@ -1363,12 +1363,31 @@ function wireWeekCard(root) {
   box.querySelectorAll('[data-wk-google]').forEach((b) => b.addEventListener('click', (e) => { if (e.target.closest('[data-wk-stop]')) return; if (b.dataset.wkGoogle) window.open(b.dataset.wkGoogle, '_blank', 'noopener'); }));
 }
 
+// Encontros em dupla (Dez 2026): one shared meeting is one row per student
+// (same shared_meeting_id); the agenda shows it once, with every name.
+function dedupeShared(items, clients) {
+  const names = new Map(clients.map((c) => [c.id, c.full_name]));
+  const seen = new Map();
+  const out = [];
+  items.forEach((it) => {
+    if (!it.shared_meeting_id) { out.push(it); return; }
+    const first = seen.get(it.shared_meeting_id);
+    if (first) { first._partners.push(it.related_student_id); return; }
+    const copy = { ...it, _partners: [] };
+    seen.set(it.shared_meeting_id, copy); out.push(copy);
+  });
+  return out.map((it) => (it._partners?.length
+    ? { ...it, _together: [it.related_student_id, ...it._partners].map((id) => (names.get(id) || '').split(' ')[0]).filter(Boolean).join(' + ') }
+    : it));
+}
+
 async function renderProductionAgenda() {
   const calendarStatus = await getCalendarStatus();
   realCalendarStatus = calendarStatus;
   calendarConnected = calendarStatus.connected;
   googleEvents = await loadGoogleEvents();
-  const [items, weekClients, openRequests] = await Promise.all([loadRealAgendaItems(), loadRealClients(), loadOpenRequests()]);
+  const [allItems, weekClients, openRequests] = await Promise.all([loadRealAgendaItems(), loadRealClients(), loadOpenRequests()]);
+  const items = dedupeShared(allItems, weekClients);
   const itemsByDay = buildItemsByDayReal(items);
   wkItems = await buildWeekItems(items, weekClients);
 

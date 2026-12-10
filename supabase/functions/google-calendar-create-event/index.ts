@@ -102,12 +102,22 @@ Deno.serve(async (req) => {
       return json({ error: "Google Calendar não conectado" }, 400);
     }
 
-    let guestEmail: string | null = null;
+    // The student, plus anyone who shares her encounters (Encontros em
+    // dupla: same clients.encounter_group_id) — one event, all invited.
+    const guestEmails: string[] = [];
     if (invite_client_id) {
-      const { data: c } = await supabase.from("clients").select("email, is_demo").eq("id", invite_client_id).maybeSingle();
-      const e = String(c?.email || "").trim();
-      if (e && !c?.is_demo && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) guestEmail = e;
+      const { data: c } = await supabase.from("clients").select("email, is_demo, encounter_group_id").eq("id", invite_client_id).maybeSingle();
+      let people = c ? [c] : [];
+      if (c?.encounter_group_id) {
+        const { data: group } = await supabase.from("clients").select("email, is_demo").eq("encounter_group_id", c.encounter_group_id);
+        people = group || people;
+      }
+      for (const p of people) {
+        const e = String(p?.email || "").trim().toLowerCase();
+        if (e && !p?.is_demo && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) && !guestEmails.includes(e)) guestEmails.push(e);
+      }
     }
+    const guestEmail = guestEmails[0] || null;
 
     const CLIENT_ID = Deno.env.get("GOOGLE_CLIENT_ID")!;
     const CLIENT_SECRET = Deno.env.get("GOOGLE_CLIENT_SECRET")!;
@@ -127,7 +137,7 @@ Deno.serve(async (req) => {
           start: { dateTime: start, timeZone: "America/Sao_Paulo" },
           end: { dateTime: end, timeZone: "America/Sao_Paulo" },
           transparency: "opaque",
-          ...(guestEmail ? { attendees: [{ email: guestEmail }], guestsCanModify: false, guestsCanInviteOthers: false } : {}),
+          ...(guestEmail ? { attendees: guestEmails.map((email) => ({ email })), guestsCanModify: false, guestsCanInviteOthers: false } : {}),
           ...(no_meet ? {} : { conferenceData: { createRequest: { requestId: crypto.randomUUID(), conferenceSolutionKey: { type: "hangoutsMeet" } } } }),
         }),
       },
@@ -147,7 +157,7 @@ Deno.serve(async (req) => {
       event_id: eventJson.id,
       html_link: eventJson.htmlLink || null,
       meet_url: meetUrl,
-      invited: guestEmail,
+      invited: guestEmails.length ? guestEmails.join(", ") : null,
     });
   } catch (e) {
     return json({ error: String(e) }, 500);
