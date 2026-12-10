@@ -193,9 +193,9 @@ function usageSummary(items, planned) {
   const checkpoints = items.filter((it) => it.type === 'checkpoint');
   const groupMeetings = items.filter((it) => it.type === 'group_meeting');
   if (!encounters.length && !checkpoints.length && !groupMeetings.length && !planned.length) return '';
-  const booked = new Set(encounters.filter((it) => it.status !== 'cancelled').map((it) => encounterNumber(it.title)).filter(Boolean));
+  const booked = new Set(encounters.filter((it) => !['cancelled', 'rescheduled'].includes(it.status)).map((it) => encounterNumber(it.title)).filter(Boolean));
   const toSchedule = planned.filter((d) => !booked.has(d.number));
-  const total = Math.max(planned.length, encounters.filter((it) => it.status !== 'cancelled').length);
+  const total = Math.max(planned.length, encounters.filter((it) => !['cancelled', 'rescheduled'].includes(it.status)).length);
   const completed = (arr) => arr.filter((it) => it.status === 'completed').length;
   const upcomingCount = checkpoints.filter((it) => it.status === 'upcoming').length;
   return card(`

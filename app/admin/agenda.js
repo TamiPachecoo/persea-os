@@ -14,6 +14,7 @@ import { renderShell, card, formatDateTime, formatDate, toast, openModal, functi
 import { supabase } from '../shared/supabase-client.js';
 import { getCurrentProfile, requireProfile } from '../shared/supabase-auth.js';
 import { isProductionEnvironment } from '../shared/environment.js';
+import { encounterNumber } from '../shared/encounter-materials.js';
 
 // Real agenda_items status/type vocabulary — same enum the database itself
 // enforces (confirmed via a check constraint before writing this, not
@@ -33,6 +34,7 @@ const AGENDA_TYPE_ICON = {
 if (!(await requireProfile('admin'))) throw new Error('not authorized');
 document.body.innerHTML = renderShell({ role: 'admin', active: 'agenda.html', title: 'Agenda' });
 const content = document.getElementById('app-content');
+const escapeHtml = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 const WEEKDAY_LABELS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 const MAX_CHIPS_PER_DAY = 3;
@@ -780,6 +782,9 @@ async function loadRealAgendaItem(id) {
 function buildItemsByDayReal(items) {
   const byDay = {};
   items.forEach((it) => {
+    // Remarcado / cancelado: no longer happens on that date (Dez 2026), so it
+    // leaves the calendar; remarcados wait in "Aguardando nova data".
+    if (['rescheduled', 'cancelled'].includes(it.status)) return;
     const key = dateKey(new Date(it.item_date));
     (byDay[key] || (byDay[key] = [])).push({ id: it.id, date: it.item_date, title: it.title, type: it.type, status: it.status, confirmation: it.confirmation_status });
   });
@@ -830,6 +835,44 @@ function renderCalendarReal(itemsByDay) {
       }).join('')}
     </div>
   `, 'mb-8');
+}
+
+// Remarcados still waiting for a new date (Dez 2026): a meeting marked
+// "Remarcado" that has no newer meeting for the same student and encounter.
+function awaitingReschedule(items) {
+  return items.filter((it) => it.status === 'rescheduled').filter((it) => {
+    const n = encounterNumber(it.title);
+    return !items.some((o) => o.id !== it.id && o.related_student_id === it.related_student_id && ['upcoming', 'completed'].includes(o.status)
+      && new Date(o.created_at || o.item_date) > new Date(it.updated_at || it.item_date)
+      && (n ? encounterNumber(o.title) === n : o.title === it.title));
+  }).sort((a, b) => new Date(a.item_date) - new Date(b.item_date));
+}
+function awaitingRescheduleCard(list, clients) {
+  if (!list.length) return '';
+  const names = new Map(clients.map((c) => [c.id, c.full_name]));
+  return card(`
+    <p class="text-sm mb-1" style="font-weight:500;">↻ Aguardando nova data</p>
+    <p class="text-xs mb-3" style="color:var(--muted);">Encontros remarcados que ainda não têm data. Eles saíram do calendário; agende a nova data quando combinar com a aluna.</p>
+    <div class="space-y-2">${list.map((it) => `
+      <div class="flex items-center justify-between gap-3 flex-wrap py-2" style="border-top:1px solid var(--line);">
+        <div style="min-width:0;">
+          <p class="text-sm">${escapeHtml(names.get(it.related_student_id) || 'Sem aluna')} · ${escapeHtml(it.title || 'Encontro')}</p>
+          <p class="text-xs" style="color:var(--muted);">Estava marcado para ${formatDateTime(it.item_date)}</p>
+        </div>
+        <div class="flex gap-2">
+          <button type="button" class="btn-primary" style="padding:7px 14px;font-size:12px;" data-resched-new="${escapeHtml(it.related_student_id || '')}">Agendar nova data</button>
+          <button type="button" class="btn-ghost" style="padding:7px 14px;font-size:12px;" data-agenda-item="${escapeHtml(it.id)}">Abrir</button>
+        </div>
+      </div>`).join('')}</div>`, 'mb-6');
+}
+// A remarcado must not keep its old Google event (Nay's calendar, the
+// student's invite). Removes it once, then forgets the event id.
+async function dropGoogleEventsOfRescheduled(items) {
+  if (!realCalendarStatus.connected) return;
+  for (const it of items.filter((x) => ['rescheduled', 'cancelled'].includes(x.status) && x.google_event_id)) {
+    const { data, error } = await supabase.functions.invoke('google-calendar-update-event', { body: { event_id: it.google_event_id, status: 'cancelled' } });
+    if (!error && !data?.error) await supabase.from('agenda_items').update({ google_event_id: null }).eq('id', it.id);
+  }
 }
 
 function renderPendenciasStripReal(items) {
@@ -1187,7 +1230,9 @@ async function openAgendaModalReal(itemId) {
       const { data: gData, error: gErr } = await supabase.functions.invoke('google-calendar-update-event', {
         body: {
           event_id: item.google_event_id, summary: fd.get('title'),
-          start: newStartIso, end: newEndIso, status: newStatus,
+          start: newStartIso, end: newEndIso,
+          // Remarcado: the old slot is gone, so the Google event goes too.
+          status: newStatus === 'rescheduled' ? 'cancelled' : newStatus,
         },
       });
       if (gErr || gData?.error) {
@@ -1213,7 +1258,7 @@ const WK_CONF = { confirmed: ['✓ Confirmado', '#8fae8b'], message_sent: ['Mens
 async function buildWeekItems(items, clients) {
   const names = new Map(clients.map((c) => [c.id, c.full_name]));
   const linked = new Set(items.map((it) => it.google_event_id).filter(Boolean));
-  const mine = items.filter((it) => it.assigned_to !== 'assistant' && it.status !== 'cancelled').map((it) => ({
+  const mine = items.filter((it) => it.assigned_to !== 'assistant' && !['cancelled', 'rescheduled'].includes(it.status)).map((it) => ({
     key: `i:${it.id}`, id: it.id, title: it.title, date: it.item_date, student: names.get(it.related_student_id) || null,
     conf: it.confirmation_status || null, done: it.status === 'completed', link: it.online_link,
   }));
@@ -1339,6 +1384,7 @@ async function renderProductionAgenda() {
     </div>
     ${renderGoogleCalendarCard(calendarStatus)}
     <div data-wk-card>${weekCardHtml()}</div>
+    ${awaitingRescheduleCard(awaitingReschedule(items), weekClients)}
     ${renderPendenciasStripReal(items)}
     <p class="text-xs uppercase mb-3 mt-2" style="color:var(--muted);letter-spacing:.12em;">Mês</p>
     ${renderCalendarReal(itemsByDay)}
@@ -1361,6 +1407,8 @@ async function renderProductionAgenda() {
   });
 
   content.querySelector('#new-agenda-item-real').addEventListener('click', () => openQuickScheduleModalReal(dateKey(new Date())));
+  content.querySelectorAll('[data-resched-new]').forEach((b) => b.addEventListener('click', () => openQuickScheduleModalReal(dateKey(new Date()), b.dataset.reschedNew || undefined)));
+  dropGoogleEventsOfRescheduled(items).catch(() => {});
   content.querySelector('#cal-prev').addEventListener('click', () => { viewDate.setMonth(viewDate.getMonth() - 1); renderProductionAgenda(); });
   content.querySelector('#cal-next').addEventListener('click', () => { viewDate.setMonth(viewDate.getMonth() + 1); renderProductionAgenda(); });
   content.querySelector('#cal-today').addEventListener('click', () => { viewDate = new Date(); viewDate.setDate(1); viewDate.setHours(0, 0, 0, 0); renderProductionAgenda(); });
