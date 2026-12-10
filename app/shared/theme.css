@@ -1607,3 +1607,22 @@ body.os-staff .mobile-nav-scrim{ background:rgba(10,7,5,.72); }
 .os-req-choices[hidden]{ display:none; }
 .os-req .field::placeholder{ color:rgba(42,29,20,.45); }
 .os-req .btn-text{ color:#8a5f2a; text-decoration:underline; text-underline-offset:3px; }
+/* Staff: Arquétipos tab with each archetype's resumo (Dez 2026). */
+.os-arq-lead{ font-size:15px; line-height:1.6; margin:10px 0 0; }
+.os-arq-featured{ display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:12px; }
+.os-arq-card{ padding:16px; border-radius:16px; background:#fffdf8; border:1px solid var(--os-paper-line, rgba(42,29,20,.14)); }
+.os-arq-name{ font-family:'Playfair Display', serif; font-size:19px; margin:0; }
+.os-arq-score{ font-size:12.5px; color:#8a5f2a; margin:2px 0 0; font-weight:600; }
+.os-arq-resumo{ margin:12px 0 0; display:grid; gap:2px; font-size:13.5px; line-height:1.5; }
+.os-arq-resumo dt{ font-size:11.5px; letter-spacing:.08em; text-transform:uppercase; color:#8a5f2a; margin-top:8px; }
+.os-arq-resumo dd{ margin:0; }
+.os-arq-map{ display:flex; flex-direction:column; gap:8px; }
+.os-arq-row{ border:1px solid var(--os-paper-line, rgba(42,29,20,.14)); border-radius:12px; padding:10px 12px; background:rgba(255,255,255,.5); }
+.os-arq-row > summary{ list-style:none; cursor:pointer; display:flex; align-items:center; gap:12px; }
+.os-arq-row > summary::-webkit-details-marker{ display:none; }
+.os-arq-row-main{ flex:1; min-width:0; display:flex; flex-direction:column; gap:6px; }
+.os-arq-row-top{ display:flex; justify-content:space-between; gap:8px; font-size:14px; }
+.os-arq-row-top span{ font-size:12px; opacity:.65; white-space:nowrap; }
+.os-arq-row[open]{ background:#fffdf8; }
+.os-arq .progress-track{ background:rgba(42,29,20,.1); }
+.os-arq span[style*="var(--cream)"]{ color:#8a5f2a !important; }

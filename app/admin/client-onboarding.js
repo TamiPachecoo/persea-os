@@ -25,6 +25,7 @@ import { supabase } from '../shared/supabase-client.js';
 import {
   renderShell, card, toast, openModal, formatDateTime, formatDate, brl, isValidHttpUrl, externalLinkAttrs, functionErrorMessage, initialsAvatar,
   boardEmptyState, mountPinterestBoard, phaseColor, phaseChip,
+  archetypePortrait, archetypeIntensityBar,
 } from '../shared/ui.js';
 import { deriveClientStatus, NEXT_ACTION_LABEL } from '../shared/client-status.js';
 import { loadActiveObligations } from '../shared/financial-model.js';
@@ -431,22 +432,54 @@ function archetypeCard(state) {
       <p class="text-xs" style="color:var(--muted);">Em andamento — ${state.answered} de ${state.total} afirmações respondidas.</p>
     `, 'mb-6');
   }
+  // Dez 2026: Nay sees the resumo of every archetype (what it shows: desejo
+  // central, potenciais, ponto de atenção, direção visual), the same texts
+  // the student reads on her result page — the featured ones open, the rest
+  // a tap away in the full map.
   const r = state.results;
-  return card(`
-    <div class="flex items-center justify-between mb-4 flex-wrap gap-2">
-      <p class="text-sm text-white/50">Teste de Arquétipos</p>
-      <p class="text-xs" style="color:var(--gold);">Concluído em ${formatDateTime(r.completedAt)}</p>
-    </div>
-    ${r.hasTie ? `<p class="text-xs mb-3" style="color:var(--gold);">Há um empate na faixa de destaque.</p>` : ''}
-    <p class="text-xs text-white/30 mb-2">Arquétipos em destaque</p>
-    <div class="flex flex-wrap gap-2 mb-4">
-      ${r.featured.map((f) => `<span class="badge badge-completed">${f.name} — ${f.rawScore}/20 (${f.percentage}%)</span>`).join('')}
-    </div>
-    <p class="text-xs text-white/30 mb-2">Mapa completo</p>
-    <div class="grid sm:grid-cols-2 gap-x-6 gap-y-1 text-sm">
-      ${r.scores.map((s) => `<div class="flex items-center justify-between"><span class="text-white/60">#${s.rank} ${s.name}</span><span class="text-white/30 text-xs">${s.rawScore}/20 · ${s.percentage}%</span></div>`).join('')}
-    </div>
-  `, 'mb-6');
+  const e = (v) => escHtml(String(v || '').trim());
+  const resumo = (a) => `
+    <dl class="os-arq-resumo">
+      ${a.centralDesire ? `<dt>Desejo central</dt><dd>${e(a.centralDesire)}</dd>` : ''}
+      ${a.potentials ? `<dt>Potenciais</dt><dd>${e(a.potentials)}</dd>` : ''}
+      ${a.caution ? `<dt>Ponto de atenção</dt><dd>${e(a.caution)}</dd>` : ''}
+      ${a.visualDirection ? `<dt>Direção visual</dt><dd>${e(a.visualDirection)}</dd>` : ''}
+    </dl>`;
+  const names = r.featured.map((f) => e(f.name));
+  const namesList = names.length > 1 ? `${names.slice(0, -1).join(', ')} e ${names[names.length - 1]}` : names[0] || '';
+  const first = escHtml(String(currentClient?.full_name || '').split(' ')[0] || 'a aluna');
+  return `
+    <section class="os-paper mb-6 os-arq">
+      <div class="flex items-center justify-between gap-2 flex-wrap">
+        <h2 class="os-paper-title">Arquétipos de ${first}</h2>
+        <span class="os-paper-sub" style="margin:0;">Concluído em ${formatDateTime(r.completedAt)}</span>
+      </div>
+      ${r.featured.length ? `
+        <p class="os-arq-lead">A combinação de <b>${namesList}</b> forma a marca pessoal dela hoje. ${r.featured.map((f) => `<b>${e(f.name)}</b> traz o desejo de ${e(String(f.centralDesire || '').replace(/\.$/, '').replace(/^./, (c) => c.toLowerCase()))}`).join('; ')}.</p>` : ''}
+      ${r.hasTie ? '<p class="os-paper-sub">Há um empate na faixa de destaque.</p>' : ''}
+      <p class="os-paper-kicker mt-4 mb-2" style="font-size:13px;">Em destaque</p>
+      <div class="os-arq-featured">
+        ${r.featured.map((f) => `
+          <article class="os-arq-card">
+            <div class="flex items-center gap-3">
+              ${archetypePortrait(f, { size: 64 })}
+              <div><p class="os-arq-name">${e(f.name)}</p><p class="os-arq-score">${f.rawScore}/20 · ${f.percentage}%</p></div>
+            </div>
+            ${resumo(f)}
+          </article>`).join('')}
+      </div>
+      <p class="os-paper-kicker mt-5 mb-2" style="font-size:13px;">Mapa completo <span style="font-weight:400;opacity:.7;">· toque para ver o resumo</span></p>
+      <div class="os-arq-map">
+        ${r.scores.map((s) => `
+          <details class="os-arq-row">
+            <summary>
+              ${archetypePortrait(s, { size: 40 })}
+              <span class="os-arq-row-main"><span class="os-arq-row-top"><b>#${s.rank} ${e(s.name)}</b><span>${s.rawScore}/20 · ${s.percentage}%</span></span>${archetypeIntensityBar(s.percentage)}</span>
+            </summary>
+            ${resumo(s)}
+          </details>`).join('')}
+      </div>
+    </section>`;
 }
 
 
