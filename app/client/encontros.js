@@ -398,7 +398,12 @@ async function loadMeetingRequests() {
 //    what is going on and Nay decides (adapt an encounter, or suggest another
 //    way); Nay's answer shows here.
 const escHtml = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-let requestKind = null; // null | 'checkpoint' | 'encounter'
+// A link can open the request directly (Dez 2026), e.g. the "Convite para
+// agendar" message Nay sends: encontros.html?solicitar=agendar (her next
+// encounter: just the best days/times), =encontro or =checkpoint. A query
+// parameter, not a #hash, because the login page keeps it (?next=).
+const SOLICITAR = new URLSearchParams(location.search).get('solicitar');
+let requestKind = { agendar: 'schedule', encontro: 'encounter', checkpoint: 'checkpoint' }[SOLICITAR] || null; // null | 'schedule' | 'checkpoint' | 'encounter'
 const REQ_STATUS = { pending: ['Recebido · em análise', 'badge-locked'], assigned: ['Agendado', 'badge-progress'], done: ['Respondido', 'badge-completed'] };
 const REQ_KIND = { checkpoint: '☎️ Checkpoint rápido', encounter: '👤 Encontro mais longo', other: 'Pedido' };
 
@@ -423,10 +428,18 @@ async function renderMeetingRequestCard() {
         <input id="req-times" class="field" maxlength="200" placeholder="Ex.: terças à tarde, ou quinta de manhã" />`;
   mount.innerHTML = `
     <section class="os-paper os-req" id="solicitar">
-      <h2 class="os-paper-title os-serif">Precisa de um encontro?</h2>
-      <p class="os-paper-sub">Escolha o que combina melhor com o que você precisa agora.</p>
+      <h2 class="os-paper-title os-serif">${requestKind === 'schedule' ? 'Vamos marcar o seu próximo encontro' : 'Precisa de um encontro?'}</h2>
+      <p class="os-paper-sub">${requestKind === 'schedule' ? 'Conte quais dias e horários funcionam melhor para você. A Nay confirma o horário e o encontro aparece aqui no app.' : 'Escolha o que combina melhor com o que você precisa agora.'}</p>
       ${viewOnly ? '<p class="os-req-note">Visualização da equipe: só a aluna pode enviar pedidos.</p>' : ''}
-      <div class="os-req-choices">
+      ${requestKind === 'schedule' ? `
+        <div class="os-req-form">
+          <label class="os-req-label" for="req-times">Melhores dias e horários para você</label>
+          <textarea id="req-times" rows="3" class="field" maxlength="300" placeholder="Ex.: terça ou quinta à tarde, depois das 14h" ${viewOnly ? 'disabled' : ''}></textarea>
+          <label class="os-req-label" for="req-text">Quer contar algo para a Nay antes do encontro? <span>(opcional)</span></label>
+          <textarea id="req-text" rows="3" class="field" maxlength="2000" ${viewOnly ? 'disabled' : ''}></textarea>
+          ${viewOnly ? '' : '<div class="os-req-actions"><button type="button" class="btn-primary" id="req-send">Enviar meus horários</button><button type="button" class="btn-text" id="req-cancel">Outro tipo de pedido</button></div>'}
+        </div>` : ''}
+      <div class="os-req-choices" ${requestKind === 'schedule' ? 'hidden' : ''}>
         <button type="button" class="os-req-choice ${requestKind === 'checkpoint' ? 'is-on' : ''}" data-req-kind="checkpoint" ${viewOnly || noCheckpoints ? 'disabled' : ''}>
           <span class="os-req-ico">☎️</span>
           <span class="os-req-t">Checkpoint rápido</span>
@@ -472,13 +485,25 @@ async function renderMeetingRequestCard() {
         </div>` : ''}
     </section>`;
 
-  if (location.hash === '#solicitar' && !renderMeetingRequestCard.scrolled) { renderMeetingRequestCard.scrolled = true; mount.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  if ((location.hash === '#solicitar' || SOLICITAR) && !renderMeetingRequestCard.scrolled) { renderMeetingRequestCard.scrolled = true; mount.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
   mount.querySelectorAll('[data-req-kind]').forEach((b) => b.addEventListener('click', () => {
     requestKind = requestKind === b.dataset.reqKind ? null : b.dataset.reqKind;
     renderMeetingRequestCard().then(() => mount.querySelector('#req-text')?.focus());
   }));
   mount.querySelector('#req-cancel')?.addEventListener('click', () => { requestKind = null; renderMeetingRequestCard(); });
   mount.querySelector('#req-send')?.addEventListener('click', async (e) => {
+    if (requestKind === 'schedule') {
+      const times = mount.querySelector('#req-times').value.trim();
+      if (times.length < 3) { toast('Conte quais dias e horários funcionam para você.', { tone: 'error' }); return; }
+      const note = mount.querySelector('#req-text').value.trim();
+      e.target.disabled = true;
+      const { error } = await supabase.from('meeting_requests').insert({ client_id: clientId, kind: 'encounter', reason: `Quero marcar o meu próximo encontro.${note ? `\n\n${note}` : ''}`, preferred_times: times });
+      if (error) { e.target.disabled = false; toast('Não foi possível enviar agora. Tente de novo.', { tone: 'error' }); return; }
+      toast('Enviado! A Nay vai confirmar o horário com você.');
+      requestKind = null;
+      renderMeetingRequestCard();
+      return;
+    }
     const text = mount.querySelector('#req-text').value.trim();
     const min = requestKind === 'encounter' ? 30 : 5;
     if (text.length < min) { toast(requestKind === 'encounter' ? 'Conte um pouco mais sobre a situação, para a Nay entender o que você precisa.' : 'Escreva em poucas palavras sobre o que é.', { tone: 'error' }); return; }

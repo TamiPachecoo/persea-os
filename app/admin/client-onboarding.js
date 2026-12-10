@@ -3006,7 +3006,7 @@ function questionnairesTabHtml({ extraction, archetypeState, surveyState, valueA
 // assistant introduces herself as part of Nay's team.
 let msgState = { kind: 'welcome', meetingId: '', lineId: '', draft: null, accessLink: null };
 const MSG_KINDS = [
-  ['contract', 'Contrato no e-mail'], ['access', 'Convite para a plataforma'], ['welcome', 'Boas-vindas'], ['meeting', 'Encontro agendado'], ['reminder', 'Lembrete de encontro'],
+  ['contract', 'Contrato no e-mail'], ['access', 'Convite para a plataforma'], ['welcome', 'Boas-vindas'], ['schedule', 'Convite para agendar'], ['meeting', 'Encontro agendado'], ['reminder', 'Lembrete de encontro'],
   ['installment', 'Próxima parcela'], ['paid', 'Pagamento recebido'], ['free', 'Mensagem livre'],
 ];
 const MSG_KIND_LABEL = { ...Object.fromEntries(MSG_KINDS), invite: 'Convite de acesso' };
@@ -3075,6 +3075,15 @@ function buildMessage(kind, { client, partyInfo, finState, meetings, access }) {
         : 'Nos próximos dias você recebe o seu acesso ao app *PERSEA*, onde vai acompanhar toda a sua jornada: encontros, materiais e atividades.';
       return [hello, '', `Boas-vindas à *Mentoria PERSEA*! ${isNay ? 'Estou muito feliz' : 'A Nay e toda a equipe estão muito felizes'} por começar essa jornada com você.`, '', access, '', 'Para ter o app sempre à mão no celular ou no computador: app.naymurta.com/tutorial-instalar.html', '', 'Qualquer dúvida, é só chamar por aqui.', '', sign].join('\n');
     }
+    case 'schedule':
+      // Link straight to her "marcar o próximo encontro" form (client/
+      // encontros.js ?solicitar=agendar). She sends her best days/times; it
+      // reaches Nay as a request (Agenda → Pedidos das alunas + a tarefa).
+      return [hello, '', `Vamos marcar ${isNay ? 'o nosso próximo encontro' : 'o seu próximo encontro com a Nay'}? 💛`, '',
+        'É só tocar no link abaixo e me contar quais dias e horários funcionam melhor para você:',
+        'https://app.naymurta.com/client/encontros.html?solicitar=agendar', '',
+        `Se pedir login, entre com o seu e-mail${client.email ? ` (${client.email})` : ''} e a sua senha. Assim que ${isNay ? 'eu confirmar' : 'confirmarmos'}, o encontro aparece no app e na sua agenda.`, '',
+        sign].join('\n');
     case 'meeting':
       if (!meeting) return null;
       return [hello, '', `Seu encontro está confirmado: ${meetingText(meeting)}.`, ...(isValidHttpUrl(meeting.online_link) ? ['', `Link da reunião: ${meeting.online_link}`] : []), '', 'Todos os detalhes também ficam na página *Encontros* do app.', '', 'Até lá!', '', sign].join('\n');
