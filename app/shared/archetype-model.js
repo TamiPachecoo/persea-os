@@ -130,6 +130,28 @@ export async function setVisualSet(clientId, visualSet) {
 // minus `notes` (Nay's private notes about the client; readable by the
 // client via RLS but deliberately never selected or shown here — no client
 // page has ever rendered it, per the existing MockDB behavior this mirrors).
+// Language by the version she chose to see (client_archetype_settings.
+// visual_set, Dez 2026). The stored texts are written in the feminine and
+// some names in the masculine, so: feminine → feminine names; masculine →
+// masculine names and the feminine words of the texts turned masculine.
+const FEMININE_NAME = { hero: 'Heroína', caregiver: 'Cuidadora', explorer: 'Exploradora', creator: 'Criadora', magician: 'Maga', sage: 'Sábia' };
+const TO_MASCULINE = [
+  ['vista', 'visto'], ['genérica', 'genérico'], ['negativa', 'negativo'], ['conflituosa', 'conflituoso'],
+  ['competitiva', 'competitivo'], ['controladora', 'controlador'], ['teórica', 'teórico'], ['distante', 'distante'],
+  ['séria', 'sério'], ['quem a segue', 'quem o segue'], ['cansada', 'cansado'], ['sozinha', 'sozinho'],
+];
+function toMasculine(text) {
+  let t = String(text || '');
+  TO_MASCULINE.forEach(([f, m]) => { t = t.replace(new RegExp(`(^|[^\\p{L}])${f}(?=$|[^\\p{L}])`, 'giu'), (_, pre) => pre + m); });
+  return t;
+}
+export function genderArchetype(item, visualSet) {
+  if (visualSet === 'male') {
+    return { ...item, centralDesire: toMasculine(item.centralDesire), potentials: toMasculine(item.potentials), caution: toMasculine(item.caution), visualDirection: toMasculine(item.visualDirection) };
+  }
+  return { ...item, name: FEMININE_NAME[item.slug] || item.name };
+}
+
 export async function loadArchetypeResults(clientId) {
   const attempt = await getLatestAttempt(clientId);
   if (!attempt || attempt.status !== 'completed') return null;
@@ -149,7 +171,7 @@ export async function loadArchetypeResults(clientId) {
       centralDesire: def.central_desire, potentials: def.potentials, caution: def.caution, visualDirection: def.visual_direction,
       image: visualSet === 'male' ? def.male_image_url : def.female_image_url,
     };
-  });
+  }).map((it) => genderArchetype(it, visualSet));
   return {
     attemptId: attempt.id, completedAt: attempt.completed_at, visualSet,
     scores: withDetail, featured: withDetail.filter((s) => featured.some((f) => f.slug === s.slug)), hasTie,

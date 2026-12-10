@@ -452,10 +452,10 @@ function archetypeCard(state) {
     <section class="os-paper mb-6 os-arq">
       <div class="flex items-center justify-between gap-2 flex-wrap">
         <h2 class="os-paper-title">Arquétipos de ${first}</h2>
-        <span class="os-paper-sub" style="margin:0;">Concluído em ${formatDateTime(r.completedAt)}</span>
+        <span class="os-paper-sub" style="margin:0;">Concluído em ${formatDateTime(r.completedAt)} · versão ${r.visualSet === 'male' ? 'masculina' : 'feminina'}</span>
       </div>
       ${r.featured.length ? `
-        <p class="os-arq-lead">A combinação de <b>${namesList}</b> forma a marca pessoal dela hoje. ${r.featured.map((f) => `<b>${e(f.name)}</b> traz o desejo de ${e(String(f.centralDesire || '').replace(/\.$/, '').replace(/^./, (c) => c.toLowerCase()))}`).join('; ')}.</p>` : ''}
+        <p class="os-arq-lead">A combinação de <b>${namesList}</b> forma a marca pessoal ${r.visualSet === 'male' ? 'dele' : 'dela'} hoje. ${r.featured.map((f) => `<b>${e(f.name)}</b> traz o desejo de ${e(String(f.centralDesire || '').replace(/\.$/, '').replace(/^./, (c) => c.toLowerCase()))}`).join('; ')}.</p>` : ''}
       ${r.hasTie ? '<p class="os-paper-sub">Há um empate na faixa de destaque.</p>' : ''}
       <p class="os-paper-kicker mt-4 mb-2" style="font-size:13px;">Em destaque</p>
       <div class="os-arq-featured">
