@@ -1577,3 +1577,28 @@ body.os-staff .mobile-nav-scrim{ background:rgba(10,7,5,.72); }
 .retro-quote{ margin:0 0 10px; padding:12px 16px; border-left:3px solid var(--os-gold, #d6a866); background:rgba(214,168,102,.12); border-radius:0 12px 12px 0; font-size:15px; white-space:pre-line; }
 .retro-hist{ margin:0; padding-left:18px; font-size:14px; }
 @media (max-width:480px){ .retro-scale{ grid-template-columns:repeat(6,minmax(0,1fr)); } }
+/* Student "Precisa de um encontro?" (Dez 2026). */
+.os-req-choices{ display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:14px; }
+@media (max-width:640px){ .os-req-choices{ grid-template-columns:1fr; } }
+.os-req-choice{ text-align:left; display:flex; flex-direction:column; gap:4px; padding:16px; border-radius:16px; border:1px solid var(--os-paper-line, rgba(42,29,20,.14)); background:#fffdf8; color:var(--os-paper-ink, #2a1d14); cursor:pointer; }
+.os-req-choice.is-on{ border-color:#b8864e; box-shadow:0 0 0 2px rgba(214,168,102,.45); }
+.os-req-choice:disabled{ opacity:.55; cursor:not-allowed; }
+.os-req-ico{ font-size:22px; }
+.os-req-t{ font-weight:600; font-size:16px; }
+.os-req-d{ font-size:13.5px; opacity:.75; line-height:1.45; }
+.os-req-bal{ margin-top:6px; font-size:12.5px; font-weight:600; color:#8a5f2a; }
+.os-req-form{ margin-top:16px; display:flex; flex-direction:column; gap:8px; }
+.os-req-form .field{ background:#fffdf8; color:#2a1d14; border-color:rgba(42,29,20,.18); font-size:16px; }
+.os-req-label{ font-weight:500; font-size:14.5px; margin:6px 0 0; }
+.os-req-label span{ font-weight:400; opacity:.6; }
+.os-req-help, .os-req-note{ font-size:13px; opacity:.7; margin:0; }
+.os-req-note{ margin-top:8px; }
+.os-req-actions{ display:flex; gap:10px; align-items:center; margin-top:6px; flex-wrap:wrap; }
+.os-req-list{ display:flex; flex-direction:column; gap:10px; margin-top:8px; }
+.os-req-item{ padding:12px 14px; border-radius:12px; background:rgba(255,255,255,.55); border:1px solid var(--os-paper-line, rgba(42,29,20,.12)); }
+.os-req-kind{ font-size:12.5px; opacity:.7; margin:0; }
+.os-req-text{ font-size:14px; margin:6px 0 0; white-space:pre-line; overflow-wrap:anywhere; }
+.os-req-answer{ margin-top:8px; padding:10px 12px; border-left:3px solid #d6a866; background:rgba(214,168,102,.14); border-radius:0 10px 10px 0; font-size:14px; white-space:pre-line; }
+/* Início: 4th tile ("Precisa de um encontro?") takes its own row. */
+.os-cstats > .os-cstat:nth-child(4){ grid-column:1/-1; padding-top:14px; padding-bottom:14px; }
+.os-cstats > .os-cstat:nth-child(4)::before{ left:20px; right:20px; top:0; bottom:auto; width:auto; height:1px; }

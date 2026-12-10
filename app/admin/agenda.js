@@ -15,6 +15,7 @@ import { supabase } from '../shared/supabase-client.js';
 import { getCurrentProfile, requireProfile } from '../shared/supabase-auth.js';
 import { isProductionEnvironment } from '../shared/environment.js';
 import { encounterNumber } from '../shared/encounter-materials.js';
+import { loadOpenRequests, openRequestsCardHtml, wireRequests } from './meeting-requests.js';
 
 // Real agenda_items status/type vocabulary — same enum the database itself
 // enforces (confirmed via a check constraint before writing this, not
@@ -936,7 +937,7 @@ function openDayListModalReal(key, itemsByDay) {
 // acceptable simplification for first-client launch). Google Calendar
 // creation reuses the exact same real function the demo path already
 // calls — never a second integration.
-async function openQuickScheduleModalReal(defaultDateKey, presetClientId) {
+async function openQuickScheduleModalReal(defaultDateKey, presetClientId, presetType = 'individual_meeting') {
   // Status is fetched here, not read from what renderProductionAgenda last
   // cached: the ?client= shortcut opens this modal on page load, before that
   // render has resolved the status, which hid the "create on Google / Meet"
@@ -972,7 +973,7 @@ async function openQuickScheduleModalReal(defaultDateKey, presetClientId) {
           <div>
             <label class="text-xs text-white/40 block mb-1">Tipo</label>
             <select name="type" class="field">
-              ${AGENDA_TYPES.map((t) => `<option value="${t}" ${t === 'individual_meeting' ? 'selected' : ''}>${AGENDA_TYPE_LABEL[t]}</option>`).join('')}
+              ${AGENDA_TYPES.map((t) => `<option value="${t}" ${t === (AGENDA_TYPES.includes(presetType) ? presetType : 'individual_meeting') ? 'selected' : ''}>${AGENDA_TYPE_LABEL[t]}</option>`).join('')}
             </select>
           </div>
         </div>
@@ -1367,7 +1368,7 @@ async function renderProductionAgenda() {
   realCalendarStatus = calendarStatus;
   calendarConnected = calendarStatus.connected;
   googleEvents = await loadGoogleEvents();
-  const [items, weekClients] = await Promise.all([loadRealAgendaItems(), loadRealClients()]);
+  const [items, weekClients, openRequests] = await Promise.all([loadRealAgendaItems(), loadRealClients(), loadOpenRequests()]);
   const itemsByDay = buildItemsByDayReal(items);
   wkItems = await buildWeekItems(items, weekClients);
 
@@ -1384,6 +1385,7 @@ async function renderProductionAgenda() {
     </div>
     ${renderGoogleCalendarCard(calendarStatus)}
     <div data-wk-card>${weekCardHtml()}</div>
+    ${openRequestsCardHtml(openRequests, new Map(weekClients.map((c) => [c.id, c.full_name])))}
     ${awaitingRescheduleCard(awaitingReschedule(items), weekClients)}
     ${renderPendenciasStripReal(items)}
     <p class="text-xs uppercase mb-3 mt-2" style="color:var(--muted);letter-spacing:.12em;">Mês</p>
@@ -1409,6 +1411,7 @@ async function renderProductionAgenda() {
   content.querySelector('#new-agenda-item-real').addEventListener('click', () => openQuickScheduleModalReal(dateKey(new Date())));
   content.querySelectorAll('[data-resched-new]').forEach((b) => b.addEventListener('click', () => openQuickScheduleModalReal(dateKey(new Date()), b.dataset.reschedNew || undefined)));
   dropGoogleEventsOfRescheduled(items).catch(() => {});
+  wireRequests(content, openRequests, () => renderProductionAgenda());
   content.querySelector('#cal-prev').addEventListener('click', () => { viewDate.setMonth(viewDate.getMonth() - 1); renderProductionAgenda(); });
   content.querySelector('#cal-next').addEventListener('click', () => { viewDate.setMonth(viewDate.getMonth() + 1); renderProductionAgenda(); });
   content.querySelector('#cal-today').addEventListener('click', () => { viewDate = new Date(); viewDate.setDate(1); viewDate.setHours(0, 0, 0, 0); renderProductionAgenda(); });
@@ -1433,7 +1436,7 @@ if (isProductionEnvironment()) {
   // meeting-creation UI. Pre-opens the same real modal with that client
   // already selected.
   const presetClient = new URLSearchParams(location.search).get('client');
-  if (presetClient) openQuickScheduleModalReal(dateKey(new Date()), presetClient);
+  if (presetClient) openQuickScheduleModalReal(dateKey(new Date()), presetClient, new URLSearchParams(location.search).get('type') || undefined);
 } else {
   render();
 }

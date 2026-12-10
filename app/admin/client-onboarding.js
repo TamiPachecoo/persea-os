@@ -40,6 +40,7 @@ import { DIAGNOSTIC_TITLE, groupBySection } from '../shared/diagnostic-template.
 import { ENCOUNTER_MATERIALS, MATERIALS_BUCKET, encounterNumber, loadEncounterMaterials } from '../shared/encounter-materials.js';
 import { RETRO_SECTIONS } from '../shared/retrospective-questions.js';
 import { birthdayInfo, birthdayLabel, validBirthDate } from '../shared/birthday.js';
+import { loadOpenRequests, checkpointBalance, studentRequestsCardHtml, wireRequests } from './meeting-requests.js';
 import { GUIDE_LABELS, ENSAIO_SLUG, E3_OPTIONS, e3Slugs, guideLabel } from '../shared/image-guides.js';
 import { IMAGE_PHASE, skippedPhaseSet, applicableEncounters } from '../shared/journey-skips.js';
 import {
@@ -3574,6 +3575,7 @@ async function render() {
   currentClient._encounter_order = encPlan?.encounter_order || null;
   encounterCtx = { refs: encRefs, plan: encPlan, activityStatus: activityStatusFromProgramState(state), journey };
   const encontros = activeTab === 'encontros' ? await loadEncontros() : null;
+  const reqData = encontros ? await Promise.all([loadOpenRequests(clientId), checkpointBalance(client)]).then(([list, bal]) => ({ list, bal })) : null;
   jornadaMaterials = activeTab === 'jornada' ? headerMaterials : null;
   const extraction = activeTab === 'questionarios' ? await loadExtraction() : null;
   const retroList = activeTab === 'questionarios' ? await loadRetrospectives() : null;
@@ -3598,7 +3600,7 @@ async function render() {
       <div id="client-team-tasks"></div>
       ${journey?.length ? '' : programSummaryHtml}
     `,
-    encontros: encontros ? `${osEncounterPlanHtml(client, encRefs, encPlan, journey)}${encontrosTabHtml(encontros, imageProject)}${journeyControlCard(client, state)}` : '',
+    encontros: encontros ? `${reqData ? studentRequestsCardHtml(reqData.list, reqData.bal, { canEditCheckpoints: !isAssistant }) : ''}${osEncounterPlanHtml(client, encRefs, encPlan, journey)}${encontrosTabHtml(encontros, imageProject)}${journeyControlCard(client, state)}` : '',
     // Pesquisa de Precificação lives here now (Nov 2026 feedback) — the
     // business survey + Análise de Valor answers, admin only, below the
     // other questionnaires instead of in a pill of its own.
@@ -3772,6 +3774,7 @@ async function render() {
       setIncluded(currentSeq().filter((x) => x !== n), `E${n} saiu da jornada dela.`);
     }));
     content.querySelector('[data-plan-included-reset]')?.addEventListener('click', () => setIncluded(null, 'Encontros de volta ao padrão do programa.'));
+    if (reqData) wireRequests(content, reqData.list, () => render(), { clientId });
     content.querySelectorAll('[data-plan-done]').forEach((b) => b.addEventListener('click', () => { const d = (journey || []).find((x) => x.number === Number(b.dataset.planDone)) || encRefs.defByNumber.get(Number(b.dataset.planDone)); if (d) markEncounterDone(d); }));
     content.querySelectorAll('[data-plan-schedule]').forEach((b) => b.addEventListener('click', () => { const d = (journey || []).find((x) => x.number === Number(b.dataset.planSchedule)) || encRefs.defByNumber.get(Number(b.dataset.planSchedule)); if (d) openScheduleNextModal(d); }));
     content.querySelectorAll('[data-plan-edit]').forEach((b) => b.addEventListener('click', (e) => { e.preventDefault(); openEncounterContentEditor(Number(b.dataset.planEdit)); }));

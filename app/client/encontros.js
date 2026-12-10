@@ -175,7 +175,6 @@ const MEETING_STATUS_LABEL = {
 // internal operational items, never meant for the client to see.
 const MEETING_TYPES = new Set(['class', 'individual_meeting', 'checkpoint', 'group_meeting', 'online_event', 'photo_review']);
 
-let showRequestForm = false;
 
 const __clientCtx = await getCurrentClientContext('../login.html', { page: 'encontros' });
 if (!__clientCtx) throw new Error('not authorized');
@@ -392,58 +391,103 @@ async function loadMeetingRequests() {
   return data || [];
 }
 
+// "Solicitar encontro" (Dez 2026). Two paths:
+//  - Checkpoint rápido (30 min): counts against the checkpoints in her
+//    contract (clients.checkpoints_included; used = her checkpoint meetings).
+//  - Encontro mais longo: technically one of her encounters, so she explains
+//    what is going on and Nay decides (adapt an encounter, or suggest another
+//    way); Nay's answer shows here.
+const escHtml = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let requestKind = null; // null | 'checkpoint' | 'encounter'
+const REQ_STATUS = { pending: ['Recebido · em análise', 'badge-locked'], assigned: ['Agendado', 'badge-progress'], done: ['Respondido', 'badge-completed'] };
+const REQ_KIND = { checkpoint: '☎️ Checkpoint rápido', encounter: '👤 Encontro mais longo', other: 'Pedido' };
+
+async function loadCheckpointBalance() {
+  const { count } = await supabase.from('agenda_items').select('id', { count: 'exact', head: true })
+    .eq('related_student_id', clientId).eq('type', 'checkpoint').in('status', ['upcoming', 'completed']);
+  const included = __clientCtx.client?.checkpoints_included;
+  const used = count || 0;
+  return { included: included == null ? null : Number(included), used, left: included == null ? null : Math.max(0, Number(included) - used) };
+}
+
 async function renderMeetingRequestCard() {
   const mount = document.getElementById('meeting-request-card');
-  const requests = await loadMeetingRequests();
-
-  mount.innerHTML = card(`
-    <div class="flex items-center justify-between flex-wrap gap-2 mb-1">
-      <p class="text-sm text-white/50">Precisa tirar uma dúvida?</p>
-      ${!showRequestForm ? `<button id="toggle-request" class="btn-ghost">Solicitar Reunião</button>` : ''}
-    </div>
-    ${showRequestForm ? `
-      <div class="mt-4">
-        <textarea id="request-reason" rows="3" class="field" placeholder="Conte rapidamente o que você gostaria de discutir..."></textarea>
-        <div class="flex items-center gap-3 mt-3">
-          <button id="send-request" class="btn-primary" style="padding:9px 18px;font-size:12.5px;">Enviar Solicitação</button>
-          <button id="cancel-request" class="btn-text">Cancelar</button>
-        </div>
+  if (!mount) return;
+  const [requests, bal] = await Promise.all([loadMeetingRequests(), loadCheckpointBalance()]);
+  const viewOnly = !!__clientCtx.viewAs;
+  const noCheckpoints = bal.left === 0;
+  const balLine = bal.included == null
+    ? 'Conforme o seu contrato.'
+    : `${bal.left} de ${bal.included} disponíve${bal.included === 1 ? 'l' : 'is'}`;
+  const timesField = `<label class="os-req-label">Melhores dias e horários para você <span>(opcional)</span></label>
+        <input id="req-times" class="field" maxlength="200" placeholder="Ex.: terças à tarde, ou quinta de manhã" />`;
+  mount.innerHTML = `
+    <section class="os-paper os-req" id="solicitar">
+      <h2 class="os-paper-title os-serif">Precisa de um encontro?</h2>
+      <p class="os-paper-sub">Escolha o que combina melhor com o que você precisa agora.</p>
+      ${viewOnly ? '<p class="os-req-note">Visualização da equipe: só a aluna pode enviar pedidos.</p>' : ''}
+      <div class="os-req-choices">
+        <button type="button" class="os-req-choice ${requestKind === 'checkpoint' ? 'is-on' : ''}" data-req-kind="checkpoint" ${viewOnly || noCheckpoints ? 'disabled' : ''}>
+          <span class="os-req-ico">☎️</span>
+          <span class="os-req-t">Checkpoint rápido</span>
+          <span class="os-req-d">30 minutos para tirar uma dúvida, validar algo ou destravar um ponto.</span>
+          <span class="os-req-bal">${noCheckpoints ? 'Você já usou todos os seus checkpoints' : `Checkpoints: ${balLine}`}</span>
+        </button>
+        <button type="button" class="os-req-choice ${requestKind === 'encounter' ? 'is-on' : ''}" data-req-kind="encounter" ${viewOnly ? 'disabled' : ''}>
+          <span class="os-req-ico">👤</span>
+          <span class="os-req-t">Um encontro mais longo</span>
+          <span class="os-req-d">Para algo que pede mais tempo. Conta como um dos seus encontros: a Nay analisa e te responde com a melhor forma de te ajudar.</span>
+        </button>
       </div>
-    ` : ''}
-    ${requests.length ? `
-      <div class="mt-5 space-y-2">
-        ${requests.map((r) => {
-          const [label, badgeClass] = MEETING_STATUS_LABEL[r.status] || ['—', 'badge-locked'];
-          const who = r.assigned_to === 'nay' ? ' · com a Nay' : r.assigned_to === 'assistant' ? ' · com a assistente' : '';
-          return `
-            <div class="flex items-center justify-between flex-wrap gap-2 py-2 border-b border-white/5 last:border-0">
-              <div class="min-w-0">
-                <p class="text-sm break-words">${r.reason}</p>
-                <p class="text-xs" style="color:var(--muted);">${formatDate(r.created_at)}${who}</p>
+      ${requestKind === 'checkpoint' ? `
+        <div class="os-req-form">
+          <label class="os-req-label" for="req-text">Sobre o que você quer falar?</label>
+          <textarea id="req-text" rows="3" class="field" maxlength="1500" placeholder="Em poucas palavras: a dúvida ou o ponto que você quer validar."></textarea>
+          ${timesField}
+          <div class="os-req-actions"><button type="button" class="btn-primary" id="req-send">Pedir checkpoint</button><button type="button" class="btn-text" id="req-cancel">Cancelar</button></div>
+        </div>` : ''}
+      ${requestKind === 'encounter' ? `
+        <div class="os-req-form">
+          <label class="os-req-label" for="req-text">Conte o que está acontecendo</label>
+          <p class="os-req-help">Qual é a situação, o que você já tentou e o que você gostaria de sair sabendo. Quanto mais contexto, melhor a Nay consegue preparar a resposta.</p>
+          <textarea id="req-text" rows="6" class="field" maxlength="4000"></textarea>
+          ${timesField}
+          <div class="os-req-actions"><button type="button" class="btn-primary" id="req-send">Enviar para a Nay</button><button type="button" class="btn-text" id="req-cancel">Cancelar</button></div>
+        </div>` : ''}
+      ${requests.length ? `
+        <p class="os-req-label" style="margin-top:22px;">Seus pedidos</p>
+        <div class="os-req-list">
+          ${requests.map((r) => {
+            const [label, badgeClass] = REQ_STATUS[r.status] || ['—', 'badge-locked'];
+            return `
+            <div class="os-req-item">
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <p class="os-req-kind">${REQ_KIND[r.kind] || 'Pedido'} · ${formatDate(r.created_at)}</p>
+                <span class="badge ${badgeClass}">${label}</span>
               </div>
-              <span class="badge ${badgeClass} shrink-0">${label}</span>
-            </div>
-          `;
-        }).join('')}
-      </div>
-    ` : ''}
-  `);
+              <p class="os-req-text">${escHtml(r.reason)}</p>
+              ${r.resolution ? `<div class="os-req-answer"><b>Resposta da equipe:</b> ${escHtml(r.resolution)}</div>` : ''}
+            </div>`;
+          }).join('')}
+        </div>` : ''}
+    </section>`;
 
-  document.getElementById('toggle-request')?.addEventListener('click', () => {
-    showRequestForm = true;
-    renderMeetingRequestCard();
-  });
-  document.getElementById('cancel-request')?.addEventListener('click', () => {
-    showRequestForm = false;
-    renderMeetingRequestCard();
-  });
-  document.getElementById('send-request')?.addEventListener('click', async () => {
-    const text = document.getElementById('request-reason').value.trim();
-    if (!text) { toast('Escreva um breve motivo antes de enviar.', { tone: 'error' }); return; }
-    const { error } = await supabase.from('meeting_requests').insert({ client_id: clientId, reason: text });
-    if (error) { toast('Não foi possível enviar sua solicitação agora.', { tone: 'error' }); return; }
-    showRequestForm = false;
-    toast('Solicitação enviada! Nay ou a assistente vão entrar em contato.');
+  if (location.hash === '#solicitar' && !renderMeetingRequestCard.scrolled) { renderMeetingRequestCard.scrolled = true; mount.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  mount.querySelectorAll('[data-req-kind]').forEach((b) => b.addEventListener('click', () => {
+    requestKind = requestKind === b.dataset.reqKind ? null : b.dataset.reqKind;
+    renderMeetingRequestCard().then(() => mount.querySelector('#req-text')?.focus());
+  }));
+  mount.querySelector('#req-cancel')?.addEventListener('click', () => { requestKind = null; renderMeetingRequestCard(); });
+  mount.querySelector('#req-send')?.addEventListener('click', async (e) => {
+    const text = mount.querySelector('#req-text').value.trim();
+    const min = requestKind === 'encounter' ? 30 : 5;
+    if (text.length < min) { toast(requestKind === 'encounter' ? 'Conte um pouco mais sobre a situação, para a Nay entender o que você precisa.' : 'Escreva em poucas palavras sobre o que é.', { tone: 'error' }); return; }
+    e.target.disabled = true;
+    const times = mount.querySelector('#req-times')?.value.trim() || null;
+    const { error } = await supabase.from('meeting_requests').insert({ client_id: clientId, kind: requestKind, reason: text, preferred_times: times });
+    if (error) { e.target.disabled = false; toast('Não foi possível enviar seu pedido agora. Tente de novo.', { tone: 'error' }); return; }
+    toast(requestKind === 'encounter' ? 'Enviado! A Nay vai analisar e te responder por aqui.' : 'Pedido de checkpoint enviado! A equipe vai te chamar para marcar.');
+    requestKind = null;
     renderMeetingRequestCard();
   });
 }
@@ -597,6 +641,7 @@ async function render() {
       <p class="os-chero-desc">Tudo o que já combinamos, o que vem a seguir e as gravações de cada encontro.</p>
     </header>
     ${encStripHtml(track, items, upcoming)}
+    <div id="meeting-request-card" class="mb-8"></div>
     ${isAscensaoMarca ? card(`
       <p class="text-sm mb-2" style="color:var(--gold);">Como seus encontros são marcados</p>
       <p class="text-sm mb-2" style="color:var(--muted);">O Encontro E1 (Diagnóstico) é realizado depois que a equipe analisa o material que você preencheu.</p>
@@ -619,7 +664,6 @@ async function render() {
       <p class="text-xs uppercase mb-4 mt-10" style="color:var(--muted); letter-spacing:.12em;">${track ? 'Outros encontros anteriores' : 'Anteriores'}</p>
       ${past.map((it) => meetingCard(it, recordingByAgendaId, driveArtifacts)).join('')}
     ` : ''}
-    <div id="meeting-request-card" class="mt-8"></div>
   `;
 
   wireEncounterRequestFormsReal(content, render);
