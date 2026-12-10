@@ -1134,6 +1134,7 @@ body.os-staff .modal{ border-radius:18px; }
 .os-paper-h{ font-size:17px; font-weight:600; margin-top:6px; }
 .os-paper-ico{ color:var(--os-paper-ink); flex:none; margin-top:1px; }
 .os-paper-btn{ flex:none; padding:8px 16px; border-radius:10px; border:1px solid var(--os-paper-line); background:rgba(255,255,255,.5); color:var(--os-paper-ink); font-size:13.5px; cursor:pointer; }
+.os-plan-done-btn{ border-color:rgba(85,122,74,.45); color:#3f6236; background:rgba(85,122,74,.08); }
 .os-paper-btn:hover{ background:#fff; }
 .os-paper-meta{ display:flex; flex-wrap:wrap; gap:10px 34px; margin:18px 0 0 36px; font-size:14.5px; }
 .os-paper-meta span{ display:inline-flex; align-items:center; gap:8px; }

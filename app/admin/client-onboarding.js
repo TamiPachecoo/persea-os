@@ -951,6 +951,7 @@ function osEncounterPlanHtml(client, refs, plan, journey) {
               </details>
               <div class="os-plan-actions">
                 ${canSchedule ? `<button type="button" class="os-paper-btn" data-plan-schedule="${d.number}">Agendar</button>` : ''}
+                ${['scheduled', 'pending', 'waiting_on_client'].includes(j.status) ? `<button type="button" class="os-paper-btn os-plan-done-btn" data-plan-done="${d.number}" title="Marcar este encontro como realizado">✓ Concluído</button>` : ''}
                 <button type="button" class="os-paper-btn" data-plan-open="${d.number}">Ver tudo</button>
                 <button type="button" class="os-paper-btn" data-plan-edit="${d.number}" title="Escolher o que ela precisa enviar e o que você entrega neste encontro">✎ ${isCustomEncounter(d.number, refs) ? 'Editar' : 'Personalizar'}</button>
                 <span class="os-plan-move"><button type="button" class="enc-order-btn" data-order-move="-1" aria-label="Subir E${d.number}" ${i === 0 ? 'disabled' : ''}>↑</button><button type="button" class="enc-order-btn" data-order-move="1" aria-label="Descer E${d.number}" ${i === seq.length - 1 ? 'disabled' : ''}>↓</button></span>
@@ -2313,6 +2314,26 @@ function nextEncounterHtml(m, encontros) {
   if (already) return `<p class="text-xs text-white/40 mt-3">E${next.number} já agendado · ${formatDateTime(already.item_date)}</p>`;
   return `<button type="button" class="btn-ghost mt-3" style="padding:7px 14px;font-size:12px;" data-schedule-next="${next.number}">+ Agendar próximo encontro: E${next.number} — ${escHtml(next.name)}</button>`;
 }
+// "✓ Concluído" on the student's Encontros tab (Dez 2026): marks the
+// encounter as held without going to the agenda. Her upcoming meeting for
+// it becomes Realizado; if it was never booked in PERSEA (held elsewhere),
+// a Realizado meeting is recorded for today so her journey moves on.
+async function markEncounterDone(def) {
+  const title = `E${def.number} — ${def.name}`;
+  if (!confirm(`Marcar ${title} como concluído para ${currentClient?.full_name || 'a aluna'}?`)) return;
+  const { data: open } = await supabase.from('agenda_items').select('id, title, item_date')
+    .eq('related_student_id', clientId).eq('type', 'individual_meeting').eq('status', 'upcoming').order('item_date');
+  const mine = (open || []).find((m) => encounterNumber(m.title) === def.number);
+  const { error } = mine
+    ? await supabase.from('agenda_items').update({ status: 'completed' }).eq('id', mine.id)
+    : await supabase.from('agenda_items').insert({ title, type: 'individual_meeting', item_date: new Date().toISOString(), status: 'completed', related_student_id: clientId });
+  if (error) { toast(`Não foi possível concluir: ${error.message}`, { tone: 'error' }); return; }
+  // A manual "encontro atual" pinned on this one would keep her here.
+  await supabase.from('client_encounter_plans').update({ current_encounter: null }).eq('client_id', clientId).eq('current_encounter', def.number);
+  toast(`${title} concluído.`);
+  render();
+}
+
 async function openScheduleNextModal(next) {
   const title = `E${next.number} — ${next.name}`;
   const { el, close } = openModal({
@@ -3728,6 +3749,7 @@ async function render() {
   if (encontros) {
     wireEncontrosTab(encontros); wireMaterialSlots(encontros.materials);
     wireEncounterTrack(content);
+    content.querySelectorAll('[data-plan-done]').forEach((b) => b.addEventListener('click', () => { const d = (journey || []).find((x) => x.number === Number(b.dataset.planDone)) || encRefs.defByNumber.get(Number(b.dataset.planDone)); if (d) markEncounterDone(d); }));
     content.querySelectorAll('[data-plan-schedule]').forEach((b) => b.addEventListener('click', () => { const d = (journey || []).find((x) => x.number === Number(b.dataset.planSchedule)) || encRefs.defByNumber.get(Number(b.dataset.planSchedule)); if (d) openScheduleNextModal(d); }));
     content.querySelectorAll('[data-plan-edit]').forEach((b) => b.addEventListener('click', (e) => { e.preventDefault(); openEncounterContentEditor(Number(b.dataset.planEdit)); }));
     content.querySelectorAll('[data-plan-open]').forEach((b) => b.addEventListener('click', () => { const d = (journey || []).find((x) => x.number === Number(b.dataset.planOpen)) || encRefs.defByNumber.get(Number(b.dataset.planOpen)); if (d) openEncounterDetailModal(d); }));
