@@ -1646,3 +1646,15 @@ body.os-staff .mobile-nav-scrim{ background:rgba(10,7,5,.72); }
 .os-prog-item .field::placeholder{ color:#555; -webkit-text-fill-color:#555; }
 .os-prog .os-paper-btn{ color:#111; }
 .os-prog .btn-text{ color:#111; text-decoration:underline; }
+/* Encounter plan: black text on the light background (Dez 2026 feedback). */
+.os-plan, .os-plan .os-paper-title, .os-plan .os-paper-sub, .os-plan .os-paper-kicker,
+.os-plan .os-plan-name, .os-plan .os-plan-status, .os-plan .os-plan-offer, .os-plan .os-plan-std,
+.os-plan .os-plan-pos, .os-plan .os-paper-btn, .os-plan label{ color:#111; }
+.os-plan .os-paper-sub{ opacity:1; }
+.os-plan .os-plan-offer b{ color:#000; }
+.os-plan .os-plan-out{ opacity:1; }
+.os-plan .os-plan-later .os-plan-name, .os-plan .os-plan-later .os-plan-status{ color:#333; }
+.os-plan .field, .os-plan select.field{ color:#111; -webkit-text-fill-color:#111; background:#fffdf8; border-color:rgba(42,29,20,.2); }
+.os-plan .btn-text{ color:#111; text-decoration:underline; }
+.os-plan .enc-order-btn{ color:#111; }
+.os-plan .enc-order-btn:disabled{ color:#999; }
