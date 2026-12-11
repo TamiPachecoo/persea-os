@@ -1637,3 +1637,12 @@ body.os-staff .mobile-nav-scrim{ background:rgba(10,7,5,.72); }
 .os-prog-actions{ display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:4px; }
 .os-prog .btn-text{ color:#8a5f2a; font-size:12.5px; }
 .os-prog-item .field::placeholder{ color:rgba(42,29,20,.45); }
+/* Programa card: black text on the light background (Dez 2026 feedback). */
+.os-prog, .os-prog .os-paper-title{ color:#111; }
+.os-prog-item label{ color:#3d2a17; }
+.os-prog-note{ color:#111; opacity:1; }
+.os-prog-item .field, .os-prog-item select.field{ color:#111; -webkit-text-fill-color:#111; opacity:1; }
+.os-prog-item .field:disabled{ color:#111; -webkit-text-fill-color:#111; opacity:1; }
+.os-prog-item .field::placeholder{ color:#555; -webkit-text-fill-color:#555; }
+.os-prog .os-paper-btn{ color:#111; }
+.os-prog .btn-text{ color:#111; text-decoration:underline; }
