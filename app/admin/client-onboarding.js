@@ -2378,6 +2378,109 @@ async function markEncounterDone(def) {
 // through the same encounters together. Linking (database functions
 // link_/unlink_encounter_partner) gives them one shared plan, and every
 // meeting booked for one is booked for all, kept in sync by the database.
+// "Programa" card (Dez 2026): Nay sets her start date, how many encounters
+// she has and her checkpoints, and schedules or records a checkpoint, all in
+// one place on the Encontros tab. The assistant sees it and can schedule or
+// record checkpoints; the numbers and the date are Nay's.
+function programSetupCardHtml(c, contract, nEnc, maxEnc, bal) {
+  const contractStart = (contract?.signed_file_uploaded_at || contract?.created_at || c.created_at || '').slice(0, 10);
+  const startVal = c.program_start_date || contractStart;
+  const months = CONTRACT_MONTHS[contract?.duration] || null;
+  const endTxt = startVal && months ? (() => { const d = new Date(`${startVal}T12:00:00`); d.setMonth(d.getMonth() + months); return d.toLocaleDateString('pt-BR'); })() : null;
+  const left = bal.included == null ? null : Math.max(0, bal.included - bal.used);
+  const ro = isAssistant ? 'disabled' : '';
+  const first = escHtml(c.full_name.split(' ')[0]);
+  return `
+    <section class="os-paper mb-6 os-prog">
+      <h2 class="os-paper-title">Programa de ${first}</h2>
+      <div class="os-prog-grid">
+        <form id="prog-start" class="os-prog-item">
+          <label>Início do programa</label>
+          <input type="date" name="start" class="field" value="${escHtml(startVal)}" ${ro} />
+          <p class="os-prog-note">${c.program_start_date ? 'Definido por você.' : 'Data do contrato.'}${endTxt ? ` Término: ${endTxt} (${months} ${months === 1 ? 'mês' : 'meses'}).` : ''}</p>
+          ${isAssistant ? '' : `<div class="os-prog-actions"><button type="submit" class="os-paper-btn">Salvar</button>${c.program_start_date ? '<button type="button" class="btn-text" data-prog-start-reset>Usar a data do contrato</button>' : ''}</div>`}
+        </form>
+        <form id="prog-enc" class="os-prog-item">
+          <label>Número de encontros</label>
+          <select name="n" class="field" ${ro}>${Array.from({ length: maxEnc }, (_, i) => i + 1).map((n) => `<option value="${n}" ${n === nEnc ? 'selected' : ''}>${n} encontro${n === 1 ? '' : 's'}</option>`).join('')}</select>
+          <p class="os-prog-note">Os encontros e a ordem aparecem no plano abaixo (“+ Incluir”, “✕ Tirar”, ↑ ↓).</p>
+          ${isAssistant ? '' : '<div class="os-prog-actions"><button type="submit" class="os-paper-btn">Salvar</button></div>'}
+        </form>
+        <form id="prog-cp" class="os-prog-item">
+          <label>Checkpoints de 30 min</label>
+          <input type="number" name="n" min="0" max="50" class="field" value="${bal.included ?? ''}" placeholder="Não definido" ${ro} />
+          <p class="os-prog-note">${bal.used} usado${bal.used === 1 ? '' : 's'}${left == null ? '' : ` · ${left} disponíve${left === 1 ? 'l' : 'is'}`}. Ela vê quantos ainda tem no app.</p>
+          <div class="os-prog-actions">
+            ${isAssistant ? '' : '<button type="submit" class="os-paper-btn">Salvar</button>'}
+            <a class="os-paper-btn" href="agenda.html?client=${escHtml(c.id)}&type=checkpoint">Agendar checkpoint</a>
+            <button type="button" class="os-paper-btn" data-prog-cp-done>Registrar realizado</button>
+          </div>
+        </form>
+      </div>
+    </section>`;
+}
+function wireProgramSetupCard(root, c, refs, plan) {
+  const done = (msg) => { toast(msg); render(); };
+  root.querySelector('#prog-start')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const v = e.target.start.value;
+    if (!v) { toast('Escolha a data de início.', { tone: 'error' }); return; }
+    const { error } = await supabase.from('clients').update({ program_start_date: v }).eq('id', c.id);
+    if (error) { toast(`Não foi possível salvar: ${error.message}`, { tone: 'error' }); return; }
+    done('Data de início atualizada.');
+  });
+  root.querySelector('[data-prog-start-reset]')?.addEventListener('click', async () => {
+    const { error } = await supabase.from('clients').update({ program_start_date: null }).eq('id', c.id);
+    if (error) { toast(`Não foi possível salvar: ${error.message}`, { tone: 'error' }); return; }
+    done('Voltou a usar a data do contrato.');
+  });
+  root.querySelector('#prog-enc')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const n = Number(e.target.n.value);
+    const seq = clientSequence(refs.defs, c, plan).map((d) => d.number);
+    const rest = refs.defs.map((d) => d.number).filter((x) => !seq.includes(x));
+    const next = n <= seq.length ? seq.slice(0, n) : [...seq, ...rest.slice(0, n - seq.length)];
+    if (n < seq.length && !confirm(`Tirar ${seq.length - n} encontro${seq.length - n === 1 ? '' : 's'} do fim da jornada dela? (${seq.slice(n).map((x) => `E${x}`).join(', ')})`)) return;
+    const { error } = await savePlan(clientId, { encounterOrder: plan?.encounter_order || null, currentEncounter: plan?.current_encounter || null, includedEncounters: next }, profile.id);
+    if (error) { toast(`Não foi possível salvar: ${error.message}`, { tone: 'error' }); return; }
+    done(`${n} encontro${n === 1 ? '' : 's'} na jornada dela.`);
+  });
+  root.querySelector('#prog-cp')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const raw = String(e.target.n.value ?? '').trim();
+    const n = raw === '' ? null : Number(raw);
+    if (n != null && (!Number.isInteger(n) || n < 0 || n > 50)) { toast('Use um número de 0 a 50.', { tone: 'error' }); return; }
+    const { error } = await supabase.from('clients').update({ checkpoints_included: n }).eq('id', c.id);
+    if (error) { toast(`Não foi possível salvar: ${error.message}`, { tone: 'error' }); return; }
+    done('Checkpoints atualizados.');
+  });
+  root.querySelector('[data-prog-cp-done]')?.addEventListener('click', () => {
+    const today = new Date(); const pad = (x) => String(x).padStart(2, '0');
+    const local = `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}T${pad(today.getHours())}:${pad(today.getMinutes())}`;
+    const { el, close } = openModal({
+      title: `Registrar checkpoint · ${escHtml(c.full_name)}`,
+      bodyHtml: `
+        <form id="cp-done-form" class="space-y-3">
+          <p class="text-xs" style="color:var(--muted);">Um checkpoint de 30 min que já aconteceu (por exemplo, por WhatsApp ou fora da agenda). Conta como usado.</p>
+          <div><label class="text-xs block mb-1" style="color:var(--muted);">Data e horário</label><input type="datetime-local" name="date" class="field" value="${local}" required /></div>
+          <div><label class="text-xs block mb-1" style="color:var(--muted);">Sobre o que foi (opcional)</label><textarea name="note" rows="3" class="field text-sm"></textarea></div>
+          <div class="flex justify-end gap-2"><button type="button" class="btn-ghost" data-cancel>Cancelar</button><button type="submit" class="btn-primary" style="padding:9px 18px;font-size:12.5px;">Registrar</button></div>
+        </form>`,
+    });
+    el.querySelector('[data-cancel]').addEventListener('click', close);
+    el.querySelector('#cp-done-form').addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const fd = new FormData(ev.target);
+      const { error } = await supabase.from('agenda_items').insert({
+        type: 'checkpoint', title: 'Checkpoint', status: 'completed', related_student_id: c.id, duration_minutes: 30,
+        item_date: new Date(String(fd.get('date'))).toISOString(), general_notes: String(fd.get('note') || '').trim() || null,
+      });
+      if (error) { toast(`Não foi possível registrar: ${error.message}`, { tone: 'error' }); return; }
+      close(); done('Checkpoint registrado.');
+    });
+  });
+}
+
 async function loadPairData(c) {
   const [{ data: all }, partnersRes] = await Promise.all([
     supabase.from('clients').select('id, full_name, status, is_demo, encounter_group_id').order('full_name'),
@@ -3273,7 +3376,8 @@ function osNextEncounter(journey) {
 }
 function osClientHeader(c, status, contract, journey) {
   const months = CONTRACT_MONTHS[contract?.duration] || null;
-  const start = contract?.signed_file_uploaded_at || contract?.created_at || c.created_at;
+  // Nay's own start date wins (clients.program_start_date, Dez 2026); else the contract's.
+  const start = c.program_start_date ? `${c.program_start_date}T12:00:00` : contract?.signed_file_uploaded_at || contract?.created_at || c.created_at;
   const live = status.badgeClass === 'badge-completed' || c.access_status === 'active';
   const next = osNextEncounter(journey);
   return `
@@ -3695,7 +3799,7 @@ async function render() {
       <div id="client-team-tasks"></div>
       ${journey?.length ? '' : programSummaryHtml}
     `,
-    encontros: encontros ? `${pairData ? pairCardHtml(client, pairData) : ''}${reqData ? studentRequestsCardHtml(reqData.list, reqData.bal, { canEditCheckpoints: !isAssistant }) : ''}${osEncounterPlanHtml(client, encRefs, encPlan, journey)}${encontrosTabHtml(encontros, imageProject)}${journeyControlCard(client, state)}` : '',
+    encontros: encontros ? `${reqData ? programSetupCardHtml(client, contract, clientSequence(encRefs.defs, client, encPlan).length, encRefs.defs.length, reqData.bal) : ''}${pairData ? pairCardHtml(client, pairData) : ''}${reqData ? studentRequestsCardHtml(reqData.list, reqData.bal, { canEditCheckpoints: false }) : ''}${osEncounterPlanHtml(client, encRefs, encPlan, journey)}${encontrosTabHtml(encontros, imageProject)}${journeyControlCard(client, state)}` : '',
     // Pesquisa de Precificação lives here now (Nov 2026 feedback) — the
     // business survey + Análise de Valor answers, admin only, below the
     // other questionnaires instead of in a pill of its own.
@@ -3871,6 +3975,7 @@ async function render() {
     content.querySelector('[data-plan-included-reset]')?.addEventListener('click', () => setIncluded(null, 'Encontros de volta ao padrão do programa.'));
     if (reqData) wireRequests(content, reqData.list, () => render(), { clientId });
     if (pairData) wirePairCard(content, client);
+    if (reqData) wireProgramSetupCard(content, client, encRefs, encPlan);
     content.querySelectorAll('[data-plan-done]').forEach((b) => b.addEventListener('click', () => { const d = (journey || []).find((x) => x.number === Number(b.dataset.planDone)) || encRefs.defByNumber.get(Number(b.dataset.planDone)); if (d) markEncounterDone(d); }));
     content.querySelectorAll('[data-plan-schedule]').forEach((b) => b.addEventListener('click', () => { const d = (journey || []).find((x) => x.number === Number(b.dataset.planSchedule)) || encRefs.defByNumber.get(Number(b.dataset.planSchedule)); if (d) openScheduleNextModal(d); }));
     content.querySelectorAll('[data-plan-edit]').forEach((b) => b.addEventListener('click', (e) => { e.preventDefault(); openEncounterContentEditor(Number(b.dataset.planEdit)); }));

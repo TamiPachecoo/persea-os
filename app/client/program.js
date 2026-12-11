@@ -336,7 +336,8 @@ async function renderJourneyHome({ state, nextMeeting, timeline, programDef }) {
   tt = studentTitler(timeline.nodes, timeline.refs);
   const generated = await loadGenerated(meetings);
   const months = MONTHS[contract?.duration] || programDef.duration_months || null;
-  const start = contract?.signed_file_uploaded_at || contract?.created_at || null;
+  // The start date Nay set for her (clients.program_start_date) wins; else the contract's.
+  const start = client?.program_start_date ? `${client.program_start_date}T12:00:00` : contract?.signed_file_uploaded_at || contract?.created_at || null;
   const end = start && months ? (() => { const d = new Date(start); d.setMonth(d.getMonth() + months); return d.toISOString(); })() : null;
   const nodes = timeline.nodes;
   const held = nodes.filter((n) => n.state === 'done').length;
