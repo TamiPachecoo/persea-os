@@ -1658,3 +1658,6 @@ body.os-staff .mobile-nav-scrim{ background:rgba(10,7,5,.72); }
 .os-plan .btn-text{ color:#111; text-decoration:underline; }
 .os-plan .enc-order-btn{ color:#111; }
 .os-plan .enc-order-btn:disabled{ color:#999; }
+/* Gravações forms on the light background: black helper text. */
+#rec-link-form p, #rec-folder-form p{ color:#111 !important; }
+#rec-link-form p.text-xs.uppercase, #rec-folder-form p.text-xs.uppercase{ color:#6b4a22 !important; }

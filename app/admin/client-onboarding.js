@@ -2635,6 +2635,7 @@ function encontroFileRow(a, pastMeetings = null) {
           </select>
         ` : ''}
         ${a.agenda_item_id ? `<button type="button" data-enc-unfile="${a.id}" class="btn-text">Tirar do encontro</button>` : ''}
+        ${a.match_confidence === 'manual' && String(a.google_drive_file_id || '').startsWith('manual:') ? `<button type="button" data-rec-remove="${a.id}" class="btn-text" style="color:var(--terracotta);">Remover</button>` : ''}
         <button type="button" data-enc-unlink="${a.id}" class="btn-text">Desvincular</button>
       </div>
     </div>
@@ -2765,6 +2766,21 @@ function encontrosTabHtml(encontros, imageProject = null) {
           <input name="folder" class="field text-sm" style="flex:1 1 260px;" placeholder="https://drive.google.com/drive/folders/…" value="${escHtml(currentClient?.recordings_folder_url || '')}" />
           <button type="submit" class="btn-primary" style="padding:8px 14px;font-size:12px;">${currentClient?.recordings_folder_url ? 'Salvar e buscar gravações' : 'Vincular pasta'}</button>
           ${currentClient?.recordings_folder_url ? `<a ${externalLinkAttrs(currentClient.recordings_folder_url)} class="btn-ghost" style="padding:8px 14px;font-size:12px;">Abrir pasta ↗</a>` : ''}
+        </div>
+      </form>
+      <form id="rec-link-form" class="rounded mb-4" style="padding:12px 14px;border:1px solid var(--line);background:rgba(255,255,255,.03);">
+        <p class="text-xs uppercase mb-1" style="color:var(--gold);letter-spacing:.14em;">Adicionar gravação por link</p>
+        <p class="text-xs text-white/40 mb-2">Para gravações antigas ou que não apareceram na busca (por exemplo, gravadas na conta de outra pessoa). Cole o link do Google Drive; ela vê no app, na página Encontros.</p>
+        <div class="grid sm:grid-cols-2 gap-2">
+          <input name="video" class="field text-sm" placeholder="Link da gravação (vídeo) *" required />
+          <input name="doc" class="field text-sm" placeholder="Link da transcrição (opcional)" />
+          <input name="title" class="field text-sm" placeholder="Título (ex.: E2 — Posicionamento e Metas)" maxlength="120" />
+          <input name="date" type="date" class="field text-sm" />
+          <select name="meeting" class="field text-sm">
+            <option value="">Sem encontro (gravação avulsa)</option>
+            ${pastMeetings.map((m) => `<option value="${m.id}">${escHtml(m.title)} · ${formatDate(m.item_date)}</option>`).join('')}
+          </select>
+          <button type="submit" class="btn-primary" style="padding:8px 14px;font-size:12px;">Adicionar gravação</button>
         </div>
       </form>
       <p class="text-xs text-white/30 mb-3">Gravações vinculadas a este cadastro. Todas já aparecem na página Encontros do app. Arquivar em um encontro já realizado é opcional.</p>
@@ -4000,6 +4016,44 @@ async function render() {
     toast('Acesso Hubla marcado como concedido.');
     render();
   });
+  // "Adicionar gravação por link" (Dez 2026): older recordings, or ones the
+  // Drive search can't see (another person's Drive), pasted by hand. Saved
+  // as this student's files (match 'manual'), on a meeting if one is chosen.
+  content.querySelector('#rec-link-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const video = String(fd.get('video') || '').trim();
+    const doc = String(fd.get('doc') || '').trim();
+    if (!isValidHttpUrl(video)) { toast('Cole o link completo da gravação (https://…).', { tone: 'error' }); return; }
+    if (doc && !isValidHttpUrl(doc)) { toast('Confira o link da transcrição.', { tone: 'error' }); return; }
+    const meetingId = String(fd.get('meeting') || '') || null;
+    const meeting = meetingId ? (encontros?.meetings || []).find((m) => m.id === meetingId) : null;
+    const date = String(fd.get('date') || '') || (meeting ? meeting.item_date.slice(0, 10) : '');
+    const title = String(fd.get('title') || '').trim() || meeting?.title || `Gravação${date ? ` · ${date.split('-').reverse().join('/')}` : ''}`;
+    const driveId = (u) => (u.match(/\/(?:file|document)\/d\/([\w-]{10,})/) || u.match(/[?&]id=([\w-]{10,})/) || [])[1] || null;
+    const now = new Date().toISOString();
+    const row = (url, type) => ({
+      google_drive_file_id: driveId(url) || `manual:${crypto.randomUUID()}`, artifact_type: type,
+      name: `${title} - ${type === 'recording' ? 'Recording' : 'Anotações do Gemini'}`, web_view_link: url,
+      mime_type: type === 'recording' ? 'video/mp4' : 'application/vnd.google-apps.document',
+      drive_created_time: date ? new Date(`${date}T12:00:00`).toISOString() : now,
+      client_id: clientId, agenda_item_id: meetingId, match_confidence: 'manual', matched_at: now, matched_by: profile.id,
+      discovered_by: profile.id, discovered_at: now, ignored_at: null, updated_at: now,
+    });
+    const btn = e.target.querySelector('[type=submit]'); btn.disabled = true;
+    const rows = [row(video, 'recording'), ...(doc ? [row(doc, 'transcript')] : [])];
+    const { error } = await supabase.from('google_meet_drive_artifacts').upsert(rows, { onConflict: 'google_drive_file_id' });
+    btn.disabled = false;
+    if (error) { toast(`Não foi possível adicionar: ${error.message}`, { tone: 'error' }); return; }
+    toast(meeting ? `Gravação adicionada em ${meeting.title}.` : 'Gravação adicionada. Ela já aparece no app.');
+    render();
+  });
+  content.querySelectorAll('[data-rec-remove]').forEach((b) => b.addEventListener('click', async () => {
+    if (!confirm('Remover esta gravação adicionada por link? Ela some do app da aluna.')) return;
+    const { error } = await supabase.from('google_meet_drive_artifacts').delete().eq('id', b.dataset.recRemove);
+    if (error) { toast(`Não foi possível remover: ${error.message}`, { tone: 'error' }); return; }
+    toast('Gravação removida.'); render();
+  }));
   content.querySelector('#rec-folder-form')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const url = String(new FormData(e.target).get('folder') || '').trim();
