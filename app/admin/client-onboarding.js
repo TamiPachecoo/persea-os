@@ -1406,7 +1406,7 @@ function financeiroLineRow(line, payment, contractId, opts = {}) {
     // here (that never made sense per-installment), just the manual option.
     // Card lines get the charge + nota fiscal step, for the assistant too:
     // sending the NF is her job.
-    actionHtml = line.method === 'cartao_credito' ? cardChargedButton(line, contractId) : (!isAssistant ? markReceivedButton([line], contractId) : '');
+    actionHtml = line.method === 'cartao_credito' ? cardChargedButton(line, contractId) : markReceivedButton([line], contractId);
   } else {
     // Transferência / boleto are paid outside SumUp — no checkout link to
     // generate; she just confirms it once the money is in.
@@ -1414,7 +1414,7 @@ function financeiroLineRow(line, payment, contractId, opts = {}) {
     actionHtml = `
       <div class="flex items-center gap-2 flex-wrap justify-end">
         ${offersCheckout ? `<button type="button" data-generate-checkout="${line.id}" class="btn-primary" style="padding:8px 16px;font-size:12px;">${line.method === 'pix' ? 'Gerar PIX' : 'Gerar link de pagamento'}</button>` : ''}
-        ${line.method === 'cartao_credito' ? cardChargedButton(line, contractId) : (!isAssistant ? markReceivedButton([line], contractId) : '')}
+        ${line.method === 'cartao_credito' ? cardChargedButton(line, contractId) : markReceivedButton([line], contractId)}
       </div>`;
   }
   return `
@@ -1473,7 +1473,7 @@ function methodBlockRow(section, paymentByLine, contractId) {
           <p class="text-xs text-white/30 mt-0.5">${paidLines.length}/${lines.length} recebidas</p>
         </div>
         <div class="flex items-center gap-2 flex-wrap justify-end">
-          ${allPaid ? '<span class="badge badge-completed">Recebido</span>' : (!isAssistant ? markReceivedButton(unpaidLines, contractId, 'Marcar restante como recebido') : '')}
+          ${allPaid ? '<span class="badge badge-completed">Recebido</span>' : markReceivedButton(unpaidLines, contractId, 'Marcar restante como recebido')}
           <button type="button" data-toggle-block="${key}" class="btn-ghost">${isExpanded ? 'Ocultar parcelas' : 'Ver parcelas'}</button>
         </div>
       </div>
