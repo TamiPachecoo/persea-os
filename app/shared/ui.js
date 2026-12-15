@@ -629,6 +629,15 @@ function clientOsShell({ active, program }) {
   `;
 }
 
+async function addInsightsNav(active) {
+  const { supabase } = await import('./supabase-client.js');
+  const { data } = await supabase.rpc('can_view_insights');
+  if (data !== true || document.querySelector('[data-insights-nav]')) return;
+  const on = active === 'inteligencia.html' ? 'active' : '';
+  document.querySelector('.os-nav')?.insertAdjacentHTML('beforeend', `<a href="/admin/inteligencia.html" data-insights-nav class="os-nav-link nav-link ${on}">Inteligência</a>`);
+  document.querySelector('.mobile-nav-panel .mobile-logout-link')?.insertAdjacentHTML('beforebegin', `<a href="/admin/inteligencia.html" data-insights-nav class="mobile-nav-panel-link ${on}">Inteligência</a>`);
+}
+
 export function renderShell({ role, active, tenantName = 'PERSEA', title, program }) {
   if (role === 'client' && isProductionEnvironment()) return clientOsShell({ active, program });
   const nav = role === 'admin' ? ADMIN_NAV : role === 'assistant' ? ASSISTANT_NAV : clientNav();
@@ -636,6 +645,8 @@ export function renderShell({ role, active, tenantName = 'PERSEA', title, progra
   // the page has rendered. Loaded lazily so it never slows the page.
   if ((role === 'admin' || role === 'assistant') && isProductionEnvironment()) {
     setTimeout(() => { import('./team-tasks.js').then((m) => m.decorateTaskNav(role)).catch(() => {}); }, 400);
+    // "Inteligência" only for the people on insights_viewers (Nay, Tami).
+    setTimeout(() => { addInsightsNav(active).catch(() => {}); }, 300);
   }
   const dir = ROLE_DIR[role] || '';
   if (role === 'admin' || role === 'assistant') return staffShell({ role, active, nav, dir });

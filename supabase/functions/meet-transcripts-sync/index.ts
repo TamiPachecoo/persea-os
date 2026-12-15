@@ -66,12 +66,21 @@ Deno.serve(async (req) => {
         const e = await res.json().catch(() => ({}));
         throw new Error(e.error?.message || `HTTP ${res.status}`);
       }
-      const text = (await res.text()).replace(/^﻿/, "").trim();
+      const text = (await res.text()).replace(/^\uFEFF/, "").trim();
       await db.from("google_meet_drive_artifacts").update({
         transcript_text: text.slice(0, 400000), transcript_fetched_at: new Date().toISOString(), transcript_error: null,
       }).eq("id", r.id);
       report.saved++;
     } catch (e) {
+      // "Not granted" means the Google connection lacks Drive read access
+      // (it was made before drive.readonly was requested). Every file would
+      // fail the same way, so stop here without spending retries: the job
+      // starts copying by itself once Nay reconnects Google on the Agenda.
+      if (/not granted|insufficient.*(scope|permission)/i.test(String(e))) {
+        await db.from("google_meet_drive_artifacts").update({ transcript_error: "aguardando permissão de leitura do Google Drive" }).eq("id", r.id);
+        report.failed.push("permission: reconnect Google with Drive read access");
+        break;
+      }
       await db.from("google_meet_drive_artifacts").update({
         transcript_attempts: (r.transcript_attempts || 0) + 1, transcript_error: String(e).slice(0, 300),
       }).eq("id", r.id);
