@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<title>Inteligência da turma — PERSEA</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="robots" content="noindex, nofollow" />
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500;1,600&family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../shared/theme.css">
+<link rel="manifest" href="../manifest.json">
+<link rel="icon" href="../shared/assets/icons/favicon-32.png">
+<link rel="apple-touch-icon" href="../shared/assets/icons/apple-touch-icon.png">
+<meta name="theme-color" content="#0c0a09">
+<style>
+  .ti-head{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:22px}
+  .ti-pill{display:inline-block;font-size:12px;font-weight:500;color:var(--os-gold,#e8c38b);border:1px solid var(--os-line,rgba(232,200,150,.14));border-radius:99px;padding:3px 12px}
+  .ti-h1{font:500 clamp(30px,4vw,42px)/1.08 'Playfair Display',serif;margin:8px 0 6px}
+  .ti-sub{color:var(--os-muted,rgba(243,230,211,.62));max-width:64ch;margin:0;font-size:14.5px}
+  .ti-status{font-size:12.5px;color:var(--os-muted,rgba(243,230,211,.62));margin-top:8px;text-align:right;max-width:360px}
+  .ti-sum{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:24px;align-items:center}
+  .ti-counts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+  .ti-counts div{background:#fff8ee;border:1px solid var(--os-paper-line);border-radius:14px;padding:10px 12px}
+  .ti-counts b{display:block;font:500 28px/1.1 'Playfair Display',serif}
+  .ti-counts small{font-size:12px;color:var(--os-paper-muted)}
+  .ti-tabs{display:flex;gap:4px;margin:26px 0 16px;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid var(--os-line)}
+  .ti-tab{background:none;border:0;color:var(--os-muted);font:500 14px Poppins,sans-serif;padding:10px 14px;cursor:pointer;white-space:nowrap;border-bottom:2px solid transparent;min-height:44px}
+  .ti-tab[aria-selected=true]{color:var(--os-text);border-bottom-color:var(--os-gold)}
+  .ti-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+  .ti-card{border-left:5px solid #9cbf8a;display:flex;flex-direction:column;gap:8px}
+  .ti-card.alta{border-left-color:#e58f7d}.ti-card.media{border-left-color:#e8c38b}
+  .ti-row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+  .ti-lvl{font-size:12px;font-weight:600;border-radius:99px;padding:3px 10px;white-space:nowrap}
+  .ti-lvl.alta{background:#f7d9d1;color:#9a3e2c}.ti-lvl.media{background:#f5e6c8;color:#875f1c}.ti-lvl.baixa{background:#dcebd3;color:#3e6830}
+  .ti-name{font:600 18px 'Playfair Display',serif;color:inherit;text-decoration:none}
+  .ti-lab{font-size:11.5px;font-weight:600;color:var(--os-paper-muted)}
+  .ti-next{background:#fff8ee;border:1px solid var(--os-paper-line);border-radius:12px;padding:9px 12px;font-size:13.5px}
+  .ti-q{font:italic 400 14.5px 'Playfair Display',serif;color:#5b4636;margin:0}
+  .ti-tags{display:flex;flex-wrap:wrap;gap:6px}
+  .ti-tag{font-size:12px;background:#efe2cf;border-radius:99px;padding:3px 10px}.ti-tag.w{background:#e3ecdc}
+  .ti-fmt{font-size:12px;font-weight:600;color:#875f1c;background:#f5e6c8;border-radius:99px;padding:3px 10px;white-space:nowrap}
+  .ti-table{width:100%;border-collapse:collapse;font-size:14px}.ti-table th,.ti-table td{text-align:left;vertical-align:top;padding:11px 10px;border-bottom:1px solid var(--os-paper-line)}
+  .ti-table th{font-size:12.5px;color:var(--os-paper-muted);font-weight:600}
+  .ti-empty{text-align:center;padding:36px 20px}
+  @media(max-width:760px){.ti-grid,.ti-sum{grid-template-columns:minmax(0,1fr)}.ti-status{text-align:left}}
+</style>
+</head>
+<body></body>
+<script type="module" src="inteligencia.js"></script>
+</html>
