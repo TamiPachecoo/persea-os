@@ -52,8 +52,13 @@ export async function loadImagesGate(clientId) {
     .filter((a) => new RegExp(`^\\s*E${n}\\b`, 'i').test(a.title || '') && a.item_date)
     .sort((a, b) => a.item_date.localeCompare(b.item_date))[0] || null;
   const e1 = enc(1), e3 = enc(3);
-  const e1Done = !!e1 && (e1.status === 'completed' || new Date(e1.item_date) <= new Date());
-  return { open: e1Done, e1, e3 };
+  const done = (a) => a.status === 'completed' || new Date(a.item_date) <= new Date();
+  const e1Done = !!e1 && done(e1);
+  // Real case (Ludmila, Dez 2026): her first encounter was saved as "Check
+  // point", not "E1", so the page stayed locked at her E3/E4. Any numbered
+  // encounter (E2, E3…) already held means E1 is behind her too.
+  const laterDone = (data || []).some((a) => /^\s*E\d+\b/i.test(a.title || '') && a.item_date && done(a));
+  return { open: e1Done || laterDone, e1, e3 };
 }
 const fmtShortDate = (iso) => new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
 export function imagesGateNotes(gate) {

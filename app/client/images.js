@@ -164,13 +164,17 @@ async function loadPhotoReminder() {
 const imagesGate = await loadImagesGate(clientId);
 const gateNotes = imagesGateNotes(imagesGate);
 
-function renderLocked() {
+async function renderLocked() {
+  // Delivered materials (guides, Kit Digital, Hubla access) never wait for
+  // the photo upload to open: they were already hidden behind this lock.
+  const deliveredMaterialsHtml = await renderDeliveredMaterials();
   content.innerHTML = `
     <header class="os-chero">
       <p class="os-chero-kicker">Entregáveis</p>
       <h1 class="os-chero-title">Meus Entregáveis</h1>
       <p class="os-chero-desc">Os materiais que a equipe produziu para você e o envio das suas fotos.</p>
     </header>
+    ${deliveredMaterialsHtml}
     ${card(`
       <p class="text-xs uppercase mb-2" style="color:var(--terracotta);letter-spacing:.24em;">Upload das Imagens</p>
       <p class="text-xl font-serif mb-3">🔒 ${gateNotes.locked}</p>
