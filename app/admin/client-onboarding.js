@@ -2381,7 +2381,8 @@ async function markEncounterDone(def) {
 // "Programa" card (Dez 2026): Nay sets her start date, how many encounters
 // she has and her checkpoints, and schedules or records a checkpoint, all in
 // one place on the Encontros tab. The assistant sees it and can schedule or
-// record checkpoints; the numbers and the date are Nay's.
+// record checkpoints, and change the start date (Dez 2026); the numbers of
+// encounters and checkpoints are Nay's.
 function programSetupCardHtml(c, contract, nEnc, maxEnc, bal) {
   const contractStart = (contract?.signed_file_uploaded_at || contract?.created_at || c.created_at || '').slice(0, 10);
   const startVal = c.program_start_date || contractStart;
@@ -2396,9 +2397,9 @@ function programSetupCardHtml(c, contract, nEnc, maxEnc, bal) {
       <div class="os-prog-grid">
         <form id="prog-start" class="os-prog-item">
           <label>Início do programa</label>
-          <input type="date" name="start" class="field" value="${escHtml(startVal)}" ${ro} />
-          <p class="os-prog-note">${c.program_start_date ? 'Definido por você.' : 'Data do contrato.'}${endTxt ? ` Término: ${endTxt} (${months} ${months === 1 ? 'mês' : 'meses'}).` : ''}</p>
-          ${isAssistant ? '' : `<div class="os-prog-actions"><button type="submit" class="os-paper-btn">Salvar</button>${c.program_start_date ? '<button type="button" class="btn-text" data-prog-start-reset>Usar a data do contrato</button>' : ''}</div>`}
+          <input type="date" name="start" class="field" value="${escHtml(startVal)}" />
+          <p class="os-prog-note">${c.program_start_date ? 'Definido pela equipe.' : 'Data do contrato.'}${endTxt ? ` Término: ${endTxt} (${months} ${months === 1 ? 'mês' : 'meses'}).` : ''}</p>
+          <div class="os-prog-actions"><button type="submit" class="os-paper-btn">Salvar</button>${c.program_start_date ? '<button type="button" class="btn-text" data-prog-start-reset>Usar a data do contrato</button>' : ''}</div>
         </form>
         <form id="prog-enc" class="os-prog-item">
           <label>Número de encontros</label>
