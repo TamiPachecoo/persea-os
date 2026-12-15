@@ -324,6 +324,7 @@ function mobileRoleNav(role, active, dir, program) {
           <button type="button" data-mobile-nav-close class="btn-text">Fechar</button>
         </div>
         ${sheetLinksHtml}
+        ${role === 'admin' || role === 'assistant' ? insightsLink('mobile-nav-panel-link', active) : ''}
         <a href="/index.html" class="mobile-nav-panel-link mobile-logout-link">Sair</a>
       </div>
     </div>
@@ -512,7 +513,7 @@ function staffShell({ role, active, nav, dir }) {
       }).catch(() => {});
     }, 0);
   }
-  const navHtml = nav.map(([href, label]) => `<a href="${dir}${href}" class="os-nav-link nav-link ${active === href ? 'active' : ''}">${label}</a>`).join('');
+  const navHtml = nav.map(([href, label]) => `<a href="${dir}${href}" class="os-nav-link nav-link ${active === href ? 'active' : ''}">${label}</a>`).join('') + insightsLink('os-nav-link nav-link', active);
   return `
     <div class="os-bg"></div>
     <div class="app-shell os-shell ${withSidebar ? 'os-has-side' : ''} ${collapsed ? 'os-side-collapsed' : ''}">
@@ -629,13 +630,24 @@ function clientOsShell({ active, program }) {
   `;
 }
 
-async function addInsightsNav(active) {
+// "Análise AI" (Inteligência da turma): built into the staff menu hidden,
+// shown once the database confirms this person is on insights_viewers (Nay,
+// Tami). Part of the shell's own HTML, so pages that redraw keep it; the
+// answer is remembered for the session so it shows at once on later pages.
+let insightsOk = (() => { try { return sessionStorage.getItem('persea.insightsNav') === '1'; } catch { return false; } })();
+let insightsChecked = false;
+const insightsLink = (cls, active) => `<a href="/admin/inteligencia.html" data-insights-nav class="${cls} ${active === 'inteligencia.html' ? 'active' : ''}" ${insightsOk ? '' : 'hidden'}>Análise AI</a>`;
+async function checkInsightsNav() {
+  if (insightsChecked) { revealInsightsNav(); return; }
+  insightsChecked = true;
   const { supabase } = await import('./supabase-client.js');
   const { data } = await supabase.rpc('can_view_insights');
-  if (data !== true || document.querySelector('[data-insights-nav]')) return;
-  const on = active === 'inteligencia.html' ? 'active' : '';
-  document.querySelector('.os-nav')?.insertAdjacentHTML('beforeend', `<a href="/admin/inteligencia.html" data-insights-nav class="os-nav-link nav-link ${on}">Inteligência</a>`);
-  document.querySelector('.mobile-nav-panel .mobile-logout-link')?.insertAdjacentHTML('beforebegin', `<a href="/admin/inteligencia.html" data-insights-nav class="mobile-nav-panel-link ${on}">Inteligência</a>`);
+  insightsOk = data === true;
+  try { sessionStorage.setItem('persea.insightsNav', insightsOk ? '1' : '0'); } catch { /* storage blocked */ }
+  revealInsightsNav();
+}
+function revealInsightsNav() {
+  document.querySelectorAll('[data-insights-nav]').forEach((el) => { el.hidden = !insightsOk; });
 }
 
 export function renderShell({ role, active, tenantName = 'PERSEA', title, program }) {
@@ -645,8 +657,7 @@ export function renderShell({ role, active, tenantName = 'PERSEA', title, progra
   // the page has rendered. Loaded lazily so it never slows the page.
   if ((role === 'admin' || role === 'assistant') && isProductionEnvironment()) {
     setTimeout(() => { import('./team-tasks.js').then((m) => m.decorateTaskNav(role)).catch(() => {}); }, 400);
-    // "Inteligência" only for the people on insights_viewers (Nay, Tami).
-    setTimeout(() => { addInsightsNav(active).catch(() => {}); }, 300);
+    setTimeout(() => { checkInsightsNav().catch(() => {}); }, 0);
   }
   const dir = ROLE_DIR[role] || '';
   if (role === 'admin' || role === 'assistant') return staffShell({ role, active, nav, dir });

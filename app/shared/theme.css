@@ -1661,3 +1661,6 @@ body.os-staff .mobile-nav-scrim{ background:rgba(10,7,5,.72); }
 /* Gravações forms on the light background: black helper text. */
 #rec-link-form p, #rec-folder-form p{ color:#111 !important; }
 #rec-link-form p.text-xs.uppercase, #rec-folder-form p.text-xs.uppercase{ color:#6b4a22 !important; }
+
+/* "Análise AI" menu link: hidden until can_view_insights() confirms access. */
+[data-insights-nav][hidden]{ display:none !important; }
