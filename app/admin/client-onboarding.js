@@ -2381,8 +2381,8 @@ async function markEncounterDone(def) {
 // "Programa" card (Dez 2026): Nay sets her start date, how many encounters
 // she has and her checkpoints, and schedules or records a checkpoint, all in
 // one place on the Encontros tab. The assistant sees it and can schedule or
-// record checkpoints, and change the start date (Dez 2026); the numbers of
-// encounters and checkpoints are Nay's.
+// record checkpoints, and change the start date and the number of
+// checkpoints (Dez 2026); the number of encounters is Nay's.
 function programSetupCardHtml(c, contract, nEnc, maxEnc, bal) {
   const contractStart = (contract?.signed_file_uploaded_at || contract?.created_at || c.created_at || '').slice(0, 10);
   const startVal = c.program_start_date || contractStart;
@@ -2409,10 +2409,10 @@ function programSetupCardHtml(c, contract, nEnc, maxEnc, bal) {
         </form>
         <form id="prog-cp" class="os-prog-item">
           <label>Checkpoints de 30 min</label>
-          <input type="number" name="n" min="0" max="50" class="field" value="${bal.included ?? ''}" placeholder="Não definido" ${ro} />
+          <input type="number" name="n" min="0" max="50" class="field" value="${bal.included ?? ''}" placeholder="Não definido" />
           <p class="os-prog-note">${bal.used} usado${bal.used === 1 ? '' : 's'}${left == null ? '' : ` · ${left} disponíve${left === 1 ? 'l' : 'is'}`}. Ela vê quantos ainda tem no app.</p>
           <div class="os-prog-actions">
-            ${isAssistant ? '' : '<button type="submit" class="os-paper-btn">Salvar</button>'}
+            <button type="submit" class="os-paper-btn">Salvar</button>
             <a class="os-paper-btn" href="agenda.html?client=${escHtml(c.id)}&type=checkpoint">Agendar checkpoint</a>
             <button type="button" class="os-paper-btn" data-prog-cp-done>Registrar realizado</button>
           </div>
