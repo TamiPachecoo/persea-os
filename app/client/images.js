@@ -22,6 +22,7 @@ import { supabase } from '../shared/supabase-client.js';
 import { renderShell, card, toast, initClientSwitcher, formatDateTime, isValidHttpUrl, externalLinkAttrs, hublaHref, safeStorageFileName as sharedSafeName } from '../shared/ui.js';
 import { loadImagesGate, imagesGateNotes } from '../shared/program-model.js';
 import { guideLabel, guideLinks } from '../shared/image-guides.js';
+import { ENCOUNTER_MATERIALS, loadEncounterMaterials } from '../shared/encounter-materials.js';
 
 const MAX_FILE_MB = 8;
 const IMAGE_STATUS_LABEL = {
@@ -98,59 +99,100 @@ async function handleFiles(fileList) {
   if (files.length) toast('Envio concluído!');
 }
 
-// Guides, Digital Kit and Hubla access — the assistant's deliverables built
-// from these very photos. Only ever shows what's actually ready.
+// Everything Nay has released to her, in one place: Guia de Posicionamento
+// and Kit Digital (encounter materials), the image guides, files and links
+// shared on her meetings, and Hubla access. Never behind the photo lock:
+// only the upload card follows the gate. Only shows what's actually ready.
+const escText = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const meetingTitle = (t) => String(t || 'Encontro').replace(/^\s*E\d+\s*[—–-]\s*/i, '');
+
 async function renderDeliveredMaterials() {
-  const [{ data: guides }, { data: kitRow }] = await Promise.all([
+  const [{ data: guides }, materials, { data: meetings }] = await Promise.all([
     supabase.from('image_guides').select('*').eq('client_id', clientId).not('delivered_at', 'is', null),
-    supabase.from('digital_kits').select('*').eq('client_id', clientId).maybeSingle(),
+    loadEncounterMaterials(supabase, clientId),
+    supabase.from('agenda_items').select('id,title,item_date,shared_links,shared_files,shared_updated_at').eq('related_student_id', clientId).order('item_date'),
   ]);
-  // An uploaded Kit Digital file (Nay's E4 upload) opens through a signed link.
-  const kit = kitRow ? { ...kitRow } : null;
-  if (kit?.file_path) {
-    const { data: signed } = await supabase.storage.from('client-shared-files').createSignedUrl(kit.file_path, 3600);
-    if (signed?.signedUrl) kit.file_url = signed.signedUrl;
+  const items = [];
+  for (const def of Object.values(ENCOUNTER_MATERIALS)) {
+    const mat = materials[def.key];
+    if (mat?.row?.delivered_at && isValidHttpUrl(mat.url)) {
+      items.push({ label: def.key === 'kit' ? 'Kit Digital — template editável para o Instagram' : def.label, links: [{ url: mat.url }] });
+    }
   }
   // An uploaded file wins over a link: it opens straight in the platform
   // (signed link to the private bucket) instead of sending her to Drive.
-  const openable = (await Promise.all((guides || []).map(async (g) => {
+  const guideItems = (await Promise.all((guides || []).map(async (g) => {
     let signed = null;
     if (g.file_path) {
       const { data } = await supabase.storage.from('client-shared-files').createSignedUrl(g.file_path, 3600);
       signed = data?.signedUrl || null;
     }
     const links = guideLinks(g, signed);
-    return links.length ? { url: links[0].url, links, label: guideLabel(g.slug, g) } : null;
+    return links.length ? { label: guideLabel(g.slug, g), links } : null;
   }))).filter(Boolean);
-  const hublaGranted = client.hubla_access_status === 'granted';
-  if (!openable.length && !kit?.delivered_at && !hublaGranted) return '';
+  items.push(...guideItems);
 
-  return card(`
-    <p class="text-sm text-white/50 mb-4">Guias e Materiais da Nay</p>
-    <div class="space-y-1">
-      ${openable.map((g) => g.links.length === 1 ? `
-        <a ${externalLinkAttrs(g.url)} class="flex items-center justify-between py-2 border-b border-white/5 last:border-0 hover:bg-white/5 -mx-2 px-2 rounded transition-colors">
-          <span>${g.label}</span>
+  // Files and links Nay shared on her meetings ("Materiais de apoio").
+  const ms = meetings || [];
+  const paths = ms.flatMap((m) => (Array.isArray(m.shared_files) ? m.shared_files : []).map((f) => f.path).filter(Boolean));
+  const signedFiles = {};
+  if (paths.length) {
+    const { data } = await supabase.storage.from('client-shared-files').createSignedUrls(paths, 3600);
+    (data || []).forEach((d) => { if (d.signedUrl) signedFiles[d.path] = d.signedUrl; });
+  }
+  const support = [];
+  const seen = new Set(items.flatMap((i) => i.links.map((l) => l.url)));
+  ms.forEach((m) => {
+    const from = meetingTitle(m.title);
+    (Array.isArray(m.shared_files) ? m.shared_files : []).forEach((f) => {
+      const url = signedFiles[f.path];
+      if (url && !seen.has(url)) { seen.add(url); support.push({ label: f.name || 'Arquivo', from, url }); }
+    });
+    (Array.isArray(m.shared_links) ? m.shared_links : []).forEach((l) => {
+      if (isValidHttpUrl(l.url) && !seen.has(l.url)) { seen.add(l.url); support.push({ label: l.label || 'Link', from, url: l.url }); }
+    });
+  });
+
+  const hublaGranted = client.hubla_access_status === 'granted';
+  if (!items.length && !support.length && !hublaGranted) {
+    return card(`
+      <p class="text-sm text-white/50 mb-2">Guias e Materiais da Nay</p>
+      <p class="text-sm text-white/60" style="line-height:1.7;">Assim que a Nay liberar um material — guias, kit ou arquivos dos encontros — ele aparece aqui.</p>
+    `, 'mb-6');
+  }
+
+  const row = (i) => i.links.length === 1 ? `
+        <a ${externalLinkAttrs(i.links[0].url)} class="flex items-center justify-between py-2 border-b border-white/5 last:border-0 hover:bg-white/5 -mx-2 px-2 rounded transition-colors">
+          <span>${escText(i.label)}</span>
           <span class="badge badge-completed">Entregue</span>
         </a>` : `
         <div class="py-2 border-b border-white/5 last:border-0">
-          <div class="flex items-center justify-between"><span>${g.label}</span><span class="badge badge-completed">Entregue</span></div>
-          <div class="flex flex-wrap gap-2 mt-2">${g.links.map((l) => `<a ${externalLinkAttrs(l.url)} class="btn-ghost" style="padding:6px 12px;font-size:12px;">${l.label} ↗</a>`).join('')}</div>
-        </div>`).join('')}
-      ${kit?.delivered_at && isValidHttpUrl(kit.file_url) ? `
-        <a ${externalLinkAttrs(kit.file_url)} class="flex items-center justify-between py-2 border-b border-white/5 last:border-0 hover:bg-white/5 -mx-2 px-2 rounded transition-colors">
-          <span>Kit Digital — template editável para o Instagram</span>
-          <span class="badge badge-completed">Entregue</span>
-        </a>
-      ` : ''}
-      ${hublaGranted ? `
-        <a ${externalLinkAttrs(hublaHref())} class="flex items-center justify-between py-2 hover:bg-white/5 -mx-2 px-2 rounded transition-colors">
-          <span>Acesso à plataforma Hubla</span>
-          <span class="badge badge-completed">Concedido ↗</span>
-        </a>
-      ` : ''}
-    </div>
-  `, 'mb-6');
+          <div class="flex items-center justify-between"><span>${escText(i.label)}</span><span class="badge badge-completed">Entregue</span></div>
+          <div class="flex flex-wrap gap-2 mt-2">${i.links.map((l) => `<a ${externalLinkAttrs(l.url)} class="btn-ghost" style="padding:6px 12px;font-size:12px;">${escText(l.label)} ↗</a>`).join('')}</div>
+        </div>`;
+
+  return `
+    ${items.length || hublaGranted ? card(`
+      <p class="text-sm text-white/50 mb-4">Guias e Materiais da Nay</p>
+      <div class="space-y-1">
+        ${items.map(row).join('')}
+        ${hublaGranted ? `
+          <a ${externalLinkAttrs(hublaHref())} class="flex items-center justify-between py-2 hover:bg-white/5 -mx-2 px-2 rounded transition-colors">
+            <span>Acesso à plataforma Hubla</span>
+            <span class="badge badge-completed">Concedido ↗</span>
+          </a>` : ''}
+      </div>
+    `, 'mb-6') : ''}
+    ${support.length ? card(`
+      <p class="text-sm text-white/50 mb-4">Materiais de apoio dos encontros</p>
+      <div class="space-y-1">
+        ${support.map((s) => `
+          <a ${externalLinkAttrs(s.url)} class="flex items-center justify-between gap-3 py-2 border-b border-white/5 last:border-0 hover:bg-white/5 -mx-2 px-2 rounded transition-colors">
+            <span>${escText(s.label)}<span class="block text-xs text-white/45">${escText(s.from)}</span></span>
+            <span class="badge badge-completed">Abrir ↗</span>
+          </a>`).join('')}
+      </div>
+    `, 'mb-6') : ''}`;
 }
 
 async function loadPhotoReminder() {
