@@ -1,0 +1,312 @@
+<title>Análise AI da turma</title>
+<meta name="claude:search" content="Página privada para validar a inteligência da turma: lê as transcrições reais dos encontros pela conexão com o banco de dados, pede à IA notas por encontro e depois uma análise da turma, com atenção por participante, necessidades e desejos, ideias de conteúdo e padrões. Visual escuro com papel creme e dourado.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500;600&family=Poppins:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a private validation tool for the team
+   IDEA the mentor's attention board, now fed by the real encounter transcripts
+   PICTURE the attention list of participants, sorted by who needs Nay now
+   COLOUR the app's own: espresso #16100b, cream paper #f5ecdf, gold #e8c38b
+   TYPE Playfair Display + Poppins
+   LAYOUT title + run button, progress paper while it reads, then summary, tabs and cards */
+:root{color-scheme:dark;--bg:#16100b;--line:rgba(232,200,150,.14);--gold:#e8c38b;--ink:#2b1e15;--text:#f3e6d3;--muted:rgba(243,230,211,.62);--paper:#f5ecdf;--pmuted:#7d6a5a;--pline:rgba(70,45,20,.12);--hi:#e58f7d;--mid:#e8c38b;--lo:#9cbf8a}
+*{box-sizing:border-box;min-width:0}
+html,body{background:var(--bg)}
+body{margin:0;color:var(--text);font:15px/1.6 Poppins,system-ui,sans-serif;overflow-x:clip}
+.page{max-width:1180px;margin:0 auto;padding:max(32px,env(safe-area-inset-top,0px)) max(4vw,16px,env(safe-area-inset-right,0px)) 64px max(4vw,16px,env(safe-area-inset-left,0px))}
+.head{display:flex;justify-content:space-between;align-items:end;gap:20px;flex-wrap:wrap}
+h1{font:500 clamp(30px,4.2vw,44px)/1.05 'Playfair Display',serif;margin:6px 0 8px}
+.pill{display:inline-block;font-size:12.5px;font-weight:500;color:var(--gold);border:1px solid var(--line);border-radius:99px;padding:3px 12px}
+.sub{color:var(--muted);margin:0;max-width:64ch}
+.btn{font:500 14px Poppins,sans-serif;border:0;border-radius:12px;padding:12px 18px;min-height:44px;cursor:pointer;background:var(--gold);color:var(--ink)}
+.btn.ghost{background:transparent;color:inherit;border:1px solid currentColor}
+.btn:disabled{opacity:.55;cursor:default}
+.btn:focus-visible,.tab:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.status{font-size:12.5px;color:var(--muted);margin-top:8px;max-width:380px}
+.paper{background:var(--paper);color:var(--ink);border-radius:20px;padding:22px 24px}
+.prog{margin-top:24px}
+.prog h2{font:600 19px 'Playfair Display',serif;margin:0 0 6px}
+.bar{height:8px;background:#e7d8c2;border-radius:4px;overflow:hidden;margin:10px 0}.bar i{display:block;height:100%;background:#a87a2a;width:0;transition:width .4s}
+.log{font-size:13px;color:#4a3a2e;max-height:180px;overflow:auto;margin:0;padding-left:18px}
+.sum{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:24px;margin-top:24px;align-items:center}
+.sum h2{font:600 19px 'Playfair Display',serif;margin:0 0 6px}.sum p{margin:0;color:#4a3a2e}
+.counts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.counts div{background:#fff8ee;border:1px solid var(--pline);border-radius:14px;padding:10px 12px}
+.counts b{display:block;font:500 28px/1.1 'Playfair Display',serif}.counts small{font-size:12px;color:var(--pmuted)}
+.tabs{display:flex;gap:6px;margin:28px 0 16px;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid var(--line)}
+.tab{background:none;border:0;color:var(--muted);font:500 14px Poppins,sans-serif;padding:10px 14px;cursor:pointer;white-space:nowrap;flex-shrink:0;border-bottom:2px solid transparent;min-height:44px}
+.tab[aria-selected=true]{color:var(--text);border-bottom-color:var(--gold)}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.card{border-left:5px solid var(--lo);display:flex;flex-direction:column;gap:8px}
+.card.alta{border-left-color:var(--hi)}.card.media{border-left-color:var(--mid)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.nm{font:600 18px 'Playfair Display',serif}
+.lvl{font-size:12px;font-weight:600;border-radius:99px;padding:3px 10px;white-space:nowrap}
+.lvl.alta{background:#f7d9d1;color:#9a3e2c}.lvl.media{background:#f5e6c8;color:#875f1c}.lvl.baixa{background:#dcebd3;color:#3e6830}
+.lab{font-size:11.5px;font-weight:600;color:var(--pmuted)}
+.next{background:#fff8ee;border:1px solid var(--pline);border-radius:12px;padding:9px 12px;font-size:13.5px}
+.q{font:italic 400 14.5px 'Playfair Display',serif;color:#5b4636;margin:0}
+.tags{display:flex;flex-wrap:wrap;gap:6px}.tag{font-size:12px;background:#efe2cf;border-radius:99px;padding:3px 10px}.tag.w{background:#e3ecdc}
+.fmt{font-size:12px;font-weight:600;color:#875f1c;background:#f5e6c8;border-radius:99px;padding:3px 10px;white-space:nowrap}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;vertical-align:top;padding:11px 10px;border-bottom:1px solid var(--pline)}th{font-size:12.5px;color:var(--pmuted);font-weight:600}
+.scroll{overflow-x:auto}
+.err{color:#ffb4a3}
+.note{font-size:12.5px;color:var(--muted);margin-top:28px}
+.period{display:grid;gap:14px;margin-top:24px;padding:18px 20px;border:1px solid var(--line);border-radius:18px}
+.period h2{font:500 13px Poppins,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--gold);margin:0}
+.prow{display:flex;gap:12px;align-items:end;flex-wrap:wrap}
+.pfoot{display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:14px}
+.pfoot .status{margin-top:4px}
+.period label{display:grid;gap:4px;font-size:12.5px;color:var(--muted)}
+.period input{font:500 14px Poppins,sans-serif;background:transparent;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:9px 10px;min-height:44px;color-scheme:dark}
+.quick{display:flex;gap:6px;flex-wrap:wrap}
+.quick button{font:500 12.5px Poppins,sans-serif;background:transparent;color:var(--gold);border:1px solid var(--line);border-radius:99px;padding:6px 12px;min-height:36px;cursor:pointer}
+.quick button[aria-pressed=true]{background:var(--gold);color:var(--ink)}
+.est{font-size:13.5px;color:var(--muted);margin:0;max-width:58ch}
+.est b{color:var(--text);font-weight:600}
+.prog details{margin-top:6px}.prog summary{cursor:pointer;font-size:13px;color:var(--pmuted)}
+.sumhead{display:flex;justify-content:space-between;align-items:start;gap:16px;flex-wrap:wrap}
+.sumhead h2{font:600 22px 'Playfair Display',serif;margin:0}
+.sumtext{margin:12px 0 0;color:#4a3a2e;max-width:80ch}
+.prio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:18px}
+.prio a{display:grid;gap:2px;text-decoration:none;color:var(--ink);background:#fff8ee;border:1px solid var(--pline);border-top:5px solid var(--lo);border-radius:14px;padding:12px 14px}
+.prio a.alta{border-top-color:var(--hi)}.prio a.media{border-top-color:var(--mid)}
+.prio b{font:500 32px/1.1 'Playfair Display',serif}.prio a.alta b{color:#9a3e2c}.prio a.media b{color:#875f1c}.prio a.baixa b{color:#3e6830}
+.prio span{font-size:13px;font-weight:600}.prio small{font-size:12px;color:var(--pmuted);line-height:1.4}
+.group{margin-top:22px;scroll-margin-top:16px}
+.ghead{display:flex;align-items:center;gap:10px;margin:0 0 12px;font:600 17px Poppins,sans-serif}
+.ghead i{width:12px;height:12px;border-radius:50%;background:var(--lo);flex-shrink:0}.ghead.alta i{background:var(--hi)}.ghead.media i{background:var(--mid)}
+.ghead small{font-weight:400;font-size:13px;color:var(--muted)}
+.empty{color:var(--muted);font-size:13.5px;margin:0;padding:12px 16px;border:1px dashed var(--line);border-radius:14px}
+.card h3{font:600 18px 'Playfair Display',serif;margin:0}
+.card p{margin:0;font-size:14px}
+@media(max-width:760px){.grid,.sum{grid-template-columns:minmax(0,1fr)}.prio{grid-template-columns:minmax(0,1fr)}.prio a{grid-template-columns:auto 1fr;column-gap:12px;align-items:center}.prio b{grid-row:span 2}}
+</style>
+
+<main class="page">
+  <div class="head">
+    <div><span class="pill">Análise AI · sem custo extra</span>
+      <h1>Inteligência da turma</h1>
+      <p class="sub">Lê as transcrições dos encontros já copiadas para o PERSEA e as anotações da equipe, resume cada encontro e depois monta a análise da turma. Usa a sua própria conta do Claude e a sua conexão com o Supabase.</p></div>
+  </div>
+  <section class="period" aria-labelledby="ph">
+    <h2 id="ph">Período da análise</h2>
+    <div class="prow">
+      <label>De<input type="date" id="from"></label>
+      <label>Até<input type="date" id="to"></label>
+      <div class="quick" id="quick"><button type="button" data-d="7">Últimos 7 dias</button><button type="button" data-d="15">15 dias</button><button type="button" data-d="30">30 dias</button><button type="button" data-d="0">Tudo</button></div>
+    </div>
+    <div class="pfoot">
+      <p class="est" id="est">Escolha o período para ver quantos encontros entram na análise.</p>
+      <div><button class="btn" id="run" disabled>Preparando…</button><div class="status" id="status">Verificando as conexões…</div></div>
+    </div>
+  </section>
+  <section id="prog" class="paper prog" hidden><h2 id="ptitle">Lendo os encontros</h2><div class="bar"><i id="pbar"></i></div><details id="logbox" open><summary>Registro da leitura</summary><ul class="log" id="log"></ul></details></section>
+  <section id="out"></section>
+  <p class="note">Nada do material fica salvo nesta página: as transcrições são lidas na hora e a análise some ao recarregar, a menos que você clique em "Salvar no PERSEA". A IA sugere; a decisão é da Nay.</p>
+</main>
+
+<script>
+{
+const PROJECT='bletlyuptkppacjcbcvw', SRV='Supabase', CHUNK=30000, MAP_MAX=140000;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LV={alta:'Prioridade alta',media:'Prioridade média',baixa:'Prioridade baixa'}, LVS={alta:'Alta',media:'Média',baixa:'Baixa'}, LVD={alta:'Risco de desistir, travas que se repetem ou sobrecarga',media:'Trava clara, mas está avançando',baixa:'Em dia, segue o plano'}, ORDER={alta:0,media:1,baixa:2};
+const lv=x=>['alta','media','baixa'].includes(x)?x:'media';
+const UUID=/^[0-9a-f-]{36}$/i;
+let mcp=null, sample=null, result=null, people={}, tab='atencao', saved=false, period=null;
+const DATE=/^\d{4}-\d{2}-\d{2}$/;
+const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const br=v=>v?v.split('-').reverse().join('/'):'';
+// Each meeting's notes are kept in this browser, so analysing again (or a
+// longer period that includes it) never spends usage reading it twice.
+const CACHE='persea-notas-encontros-v1';
+const cacheGet=()=>{try{return JSON.parse(localStorage.getItem(CACHE)||'{}')}catch(e){return{}}};
+const cacheSet=(k,v)=>{try{const c=cacheGet();c[k]=v;localStorage.setItem(CACHE,JSON.stringify(c))}catch(e){}};
+function dateWhere(){
+  const f=$('from').value, t=$('to').value;
+  return (DATE.test(f)?` and (a.drive_created_time at time zone 'America/Sao_Paulo')::date >= '${f}'`:'')+(DATE.test(t)?` and (a.drive_created_time at time zone 'America/Sao_Paulo')::date <= '${t}'`:'');
+}
+const LIST_SQL=()=>`select a.id, a.client_id, c.full_name, a.name, to_char(a.drive_created_time at time zone 'America/Sao_Paulo','DD/MM/YYYY') as data, length(a.transcript_text) as len from google_meet_drive_artifacts a join clients c on c.id=a.client_id where a.artifact_type='transcript' and a.ignored_at is null and a.transcript_text is not null and c.status<>'archived' and not c.is_demo${dateWhere()} order by c.full_name, a.drive_created_time`;
+const readsFor=t=>Math.max(1,Math.ceil(t.len/MAP_MAX));
+let estTimer=null;
+function estimate(){
+  clearTimeout(estTimer);
+  estTimer=setTimeout(async()=>{
+    if(!mcp)return;
+    $('est').textContent='Contando os encontros do período…';
+    try{
+      const list=await sql(LIST_SQL());
+      const c=cacheGet();
+      const fresh=list.filter(t=>!c[t.id]);
+      const reads=fresh.reduce((n,t)=>n+readsFor(t),0);
+      const ppl=new Set(list.map(t=>t.client_id)).size;
+      $('est').innerHTML=list.length
+        ? `<b>${list.length}</b> ${list.length===1?'encontro':'encontros'} de <b>${ppl}</b> ${ppl===1?'participante':'participantes'} neste período. ${fresh.length<list.length?`${list.length-fresh.length} já ${list.length-fresh.length===1?'foi lido':'foram lidos'} antes e não ${list.length-fresh.length===1?'conta':'contam'} de novo. `:''}Vai usar <b>${reads+1}</b> ${reads+1===1?'leitura':'leituras'} da IA.`
+        : 'Nenhum encontro com transcrição neste período.';
+      $('run').disabled=!list.length;
+    }catch(e){$('est').innerHTML=`<span class="err">${esc(fail(e,MCP_MSG))}</span>`}
+  },350);
+}
+function setQuick(days){
+  const to=new Date();
+  $('to').value=days?iso(to):'';
+  if(days){const f=new Date();f.setDate(f.getDate()-days+1);$('from').value=iso(f)}else $('from').value='';
+  document.querySelectorAll('#quick button').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.d)===days)));
+  estimate();
+}
+
+const MCP_MSG={needs_reauth:'Reconecte o Supabase em claude.ai → Configurações → Conectores.',server_not_connected:'O Supabase não está conectado na sua conta do claude.ai (Configurações → Conectores).',not_in_manifest:'Você não permitiu o Supabase para esta página.',approval_required:'É preciso aprovar o acesso ao Supabase para esta página.',response_too_large:'Um trecho veio grande demais.',blocked_by_policy:'O Supabase não está disponível para esta página.'};
+const AI_MSG={not_granted:'A IA não foi autorizada nesta página.',rate_limited:'Limite de uso do Claude atingido. Tente de novo mais tarde.',sampling_disabled:'A IA não está disponível nesta conta.',prompt_too_large:'Um encontro ficou grande demais para uma leitura.',invalid_json:'A IA respondeu fora do formato.',refused:'A IA recusou este trecho.'};
+const fail=(e,map)=>map[e?.code]||e?.message||'Erro inesperado.';
+
+async function sql(query){
+  const r=await mcp.callTool(SRV,'execute_sql',{project_id:PROJECT,query},{cache:false});
+  let t=r.payload;
+  if(t&&typeof t==='object'&&!Array.isArray(t))t=t.result??JSON.stringify(t);
+  if(typeof t!=='string')t=(r.content||[]).filter(b=>b.type==='text').map(b=>b.text).join('');
+  // The reply mentions the data tag in a warning sentence before the real
+  // block, so take the text between the LAST opening tag before the closing
+  // tag and that closing tag.
+  let body=null;
+  const close=t.match(/<\/untrusted-data-([0-9a-f-]+)>/i);
+  if(close){
+    const open=`<untrusted-data-${close[1]}>`;
+    const end=close.index, start=t.lastIndexOf(open,end);
+    if(start>=0)body=t.slice(start+open.length,end).trim();
+  }
+  if(!body||!/^[\[{]/.test(body)){const s=t.indexOf('\n['),e=t.lastIndexOf(']');body=s>=0&&e>s?t.slice(s+1,e+1):t.slice(t.indexOf('['),e+1)}
+  return JSON.parse(body);
+}
+function log(msg){const li=document.createElement('li');li.textContent=msg;$('log').prepend(li)}
+function setProg(done,total,title){$('pbar').style.width=(total?Math.round(done/total*100):0)+'%';if(title)$('ptitle').textContent=title}
+async function pool(items,n,fn){let i=0;const out=new Array(items.length);await Promise.all(Array.from({length:Math.min(n,items.length)},async()=>{while(i<items.length){const k=i++;out[k]=await fn(items[k],k)}}));return out}
+
+const MAP_PROMPT=(nome,arquivo,data,parte,texto)=>`Você ajuda a Nay, mentora de um programa de posicionamento e marca, a acompanhar uma participante. Abaixo está a transcrição (ou um trecho) de um encontro entre a Nay e ${nome} (arquivo "${arquivo}", ${data}${parte}).
+
+Leia e extraia notas objetivas sobre ${nome}, usando só o que está no texto:
+- necessidades: o que essa pessoa precisa (itens curtos)
+- desejos: o que ela quer alcançar
+- travas: dificuldades, medos e bloqueios
+- risco: sinais de desânimo, sobrecarga ou risco de desistir (vazio se não houver)
+- progresso: o que já avançou
+- duvidas: dúvidas que poderiam virar conteúdo para o grupo
+- citacoes: até 3 frases curtas ditas pela própria participante, copiadas literalmente
+
+Responda só com JSON: {"necessidades":[],"desejos":[],"travas":[],"risco":"","progresso":"","duvidas":[],"citacoes":[]}
+
+<transcricao>
+${texto}
+</transcricao>`;
+
+const REDUCE_PROMPT=(material,period)=>`Você apoia a Nay, mentora de um programa de posicionamento e marca, a acompanhar a turma. Abaixo estão notas extraídas das transcrições dos encontros de cada participante, mais as anotações da equipe.
+
+As notas cobrem os encontros de ${period}. Produza a análise para ela saber onde colocar atenção agora. Responda só com JSON neste formato:
+{"resumo":"2 a 4 frases sobre a turma","alunas":[{"id":"id exato","atencao":"alta|media|baixa","motivo":"1 a 2 frases","necessidades":["..."],"desejos":["..."],"proximo_passo":"ação concreta para a Nay","citacao":"frase curta da própria participante, copiada das notas"}],"conteudos":[{"titulo":"tema para live, aula ou post do grupo","formato":"ex.: Live no grupo","por_que":"de onde veio","alunas":["ids"]}],"padroes":[{"padrao":"padrão que se repete","alunas":["ids"],"sugestao":"ajuste no programa"}]}
+
+Regras: uma entrada em "alunas" para CADA participante listada. atencao "alta" quando há risco de desistir, travas que se repetem ou sinais de sobrecarga; "media" quando há uma trava clara mas a pessoa avança; "baixa" quando está em dia. De 3 a 6 conteúdos e de 3 a 6 padrões. Use só o material; quando for pouco, diga isso no motivo. Português do Brasil, frases curtas, linguagem neutra de gênero ao falar do grupo.
+
+${material}`;
+
+async function runAll(){
+  const b=$('run');b.disabled=true;b.textContent='Analisando…';$('prog').hidden=false;$('logbox').open=true;$('log').innerHTML='';$('out').innerHTML='';result=null;saved=false;
+  try{
+    setProg(0,1,'Buscando as transcrições');
+    const f=$('from').value, t=$('to').value;
+    period=f&&t?`${br(f)} a ${br(t)}`:f?`${br(f)} em diante`:t?`até ${br(t)}`:'todo o período';
+    const list=await sql(LIST_SQL());
+    if(!list.length)throw{message:'Nenhuma transcrição neste período.'};
+    people={};for(const t of list)people[t.client_id]=t.full_name;
+    const ids=Object.keys(people).filter(i=>UUID.test(i));
+    let notes=[];
+    try{notes=await sql(`select client_id, left(coalesce(note,''),4000) as note from client_internal_notes where client_id in (${ids.map(i=>`'${i}'`).join(',')})`)}catch(e){log('Anotações da equipe não lidas: '+fail(e,MCP_MSG))}
+    log(`${list.length} ${list.length===1?'transcrição':'transcrições'} de ${ids.length} ${ids.length===1?'participante':'participantes'}.`);
+    const jobs=[];
+    const cached=cacheGet(), reused=[];
+    for(const t of list){
+      if(cached[t.id]){reused.push(...cached[t.id].map(n=>({id:t.client_id,data:t.data,n})));continue}
+      const parts=readsFor(t);for(let p=0;p<parts;p++)jobs.push({t,p,parts});
+    }
+    if(reused.length)log(`${reused.length} ${reused.length===1?'leitura reaproveitada':'leituras reaproveitadas'} de análises anteriores.`);
+    let done=0;const total=jobs.length+1;setProg(0,total,'Lendo os encontros');
+    const outs=await pool(jobs,2,async(j)=>{
+      if(!UUID.test(j.t.id))return null;
+      const start=j.p*MAP_MAX, end=Math.min(j.t.len,start+MAP_MAX);let texto='';
+      for(let s=start;s<end;s+=CHUNK){const r=await sql(`select substring(transcript_text from ${s+1} for ${Math.min(CHUNK,end-s)}) as t from google_meet_drive_artifacts where id='${j.t.id}'`);texto+=r[0]?.t||''}
+      try{
+        const n=await sample.json(MAP_PROMPT(j.t.full_name,j.t.name,j.t.data,j.parts>1?`, parte ${j.p+1} de ${j.parts}`:'',texto),{modelTier:'default'});
+        log(`Lido: ${j.t.full_name} · ${j.t.data}${j.parts>1?` (parte ${j.p+1})`:''}`);return{id:j.t.client_id,data:j.t.data,n};
+      }catch(e){if(['not_granted','sampling_disabled'].includes(e?.code))throw e;log(`Não lido: ${j.t.full_name} · ${j.t.data} — ${fail(e,AI_MSG)}`);return null}
+      finally{setProg(++done,total)}
+    });
+    // Keep each meeting's notes once all of its parts were read.
+    const byT={};jobs.forEach((j,k)=>{(byT[j.t.id]??={parts:j.parts,ns:[]}).ns[j.p]=outs[k]?.n});
+    for(const [tid,v] of Object.entries(byT))if(v.ns.length===v.parts&&v.ns.every(Boolean))cacheSet(tid,v.ns);
+    outs.push(...reused);
+    let material='';
+    for(const id of ids){
+      const mine=outs.filter(o=>o&&o.id===id);const nt=notes.find(x=>x.client_id===id)?.note;
+      if(!mine.length&&!nt)continue;
+      material+=`<participante id="${id}" nome="${people[id]}">\n${mine.map(o=>`<encontro data="${o.data}">${JSON.stringify(o.n)}</encontro>`).join('\n')}${nt?`\n<anotacao_equipe>${nt}</anotacao_equipe>`:''}\n</participante>\n`;
+    }
+    setProg(done,total,'Montando a análise da turma');log('Montando a análise da turma…');
+    const r=await sample.json(REDUCE_PROMPT(material,period),{modelTier:'complex'});
+    if(!r||!Array.isArray(r.alunas))throw{code:'invalid_json'};
+    r.alunas=r.alunas.filter(a=>people[a?.id]);r.periodo=period;
+    result=r;setProg(total,total,'Leitura concluída');$('logbox').open=false;$('status').textContent=`Análise de ${period}: ${list.length} ${list.length===1?'transcrição real':'transcrições reais'}.`;
+    render();
+  }catch(e){
+    const m=e?.code&&AI_MSG[e.code]?AI_MSG[e.code]:fail(e,MCP_MSG);
+    $('status').innerHTML=`<span class="err">${esc(m)}</span>`;log('Parou: '+m);
+  }finally{b.disabled=false;b.textContent='Analisar de novo';estimate()}
+}
+
+const first=id=>String(people[id]||'').split(' ')[0];
+function render(){
+  const r=result;if(!r){$('out').innerHTML='';return}
+  const by=k=>r.alunas.filter(a=>lv(a.atencao)===k);
+  $('out').innerHTML=`
+  <section class="paper" style="margin-top:24px">
+    <div class="sumhead"><div>${r.periodo?`<p class="pill" style="margin:0 0 8px;color:#875f1c;border-color:var(--pline)">${esc(r.periodo)}</p>`:''}<h2>Resumo da turma</h2></div>
+      <button class="btn" id="save" style="background:#2b1e15;color:#f5ecdf" ${saved?'disabled':''}>${saved?'Salvo no PERSEA':'Salvar no PERSEA'}</button></div>
+    <p class="sumtext">${esc(r.resumo)}</p>
+    <div class="prio">${['alta','media','baixa'].map(k=>`<a href="#g-${k}" class="${k}" data-go="${k}"><b>${by(k).length}</b><span>${LV[k]}</span><small>${LVD[k]}</small></a>`).join('')}</div>
+  </section>
+  <div class="tabs" role="tablist">${[['atencao','Prioridades'],['nec','Necessidades e desejos'],['cont','Ideias de conteúdo'],['pad','Padrões da turma']].map(([k,l])=>`<button class="tab" role="tab" data-t="${k}" aria-selected="${tab===k}">${l}</button>`).join('')}</div>
+  <section>${view(r)}</section>`;
+  document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{tab=b.dataset.t;render()});
+  document.querySelectorAll('[data-go]').forEach(a=>a.onclick=e=>{e.preventDefault();const k=a.dataset.go;if(tab!=='atencao'){tab='atencao';render()}document.getElementById('g-'+k)?.scrollIntoView({behavior:'smooth',block:'start'})});
+  $('save')?.addEventListener('click',save);
+}
+const sorted=r=>[...r.alunas].sort((x,y)=>ORDER[lv(x.atencao)]-ORDER[lv(y.atencao)]||String(people[x.id]).localeCompare(String(people[y.id])));
+function view(r){
+  if(tab==='atencao')return ['alta','media','baixa'].map(k=>{
+    const list=sorted(r).filter(a=>lv(a.atencao)===k);
+    return `<div class="group" id="g-${k}"><h2 class="ghead ${k}"><i></i>${LV[k]} <small>· ${list.length} ${list.length===1?'participante':'participantes'}</small></h2>
+      ${list.length?`<div class="grid">${list.map(a=>`<article class="paper card ${k}"><div class="row"><h3>${esc(people[a.id])}</h3><span class="lvl ${k}">${LVS[k]}</span></div><p>${esc(a.motivo)}</p>${a.citacao?`<p class="q">“${esc(a.citacao)}”</p>`:''}<div class="next"><span class="lab">Próximo passo sugerido</span><br>${esc(a.proximo_passo)}</div></article>`).join('')}</div>`:`<p class="empty">Ninguém com ${LV[k].toLowerCase()} neste período.</p>`}</div>`;
+  }).join('');
+  if(tab==='nec')return `<div class="paper scroll"><table><thead><tr><th>Participante</th><th>Prioridade</th><th>O que precisa</th><th>O que quer</th></tr></thead><tbody>${sorted(r).map(a=>`<tr><td><b>${esc(people[a.id])}</b></td><td><span class="lvl ${lv(a.atencao)}">${LVS[lv(a.atencao)]}</span></td><td><div class="tags">${(a.necessidades||[]).map(n=>`<span class="tag">${esc(n)}</span>`).join('')}</div></td><td><div class="tags">${(a.desejos||[]).map(n=>`<span class="tag w">${esc(n)}</span>`).join('')}</div></td></tr>`).join('')}</tbody></table></div>`;
+  if(tab==='cont')return `<div class="grid">${(r.conteudos||[]).map(c=>`<article class="paper" style="display:grid;gap:8px"><div class="row"><span class="nm" style="font-size:17px">${esc(c.titulo)}</span><span class="fmt">${esc(c.formato)}</span></div><p style="margin:0;font-size:14px">${esc(c.por_que)}</p><div class="tags">${(c.alunas||[]).map(first).filter(Boolean).map(n=>`<span class="tag">${esc(n)}</span>`).join('')}</div></article>`).join('')}</div>`;
+  return `<div style="display:grid;gap:14px">${(r.padroes||[]).map(p=>`<article class="paper" style="display:grid;gap:8px"><div class="row"><span class="nm" style="font-size:17px">${esc(p.padrao)}</span><span class="fmt">${(p.alunas||[]).length} participantes</span></div><div class="tags">${(p.alunas||[]).map(first).filter(Boolean).map(n=>`<span class="tag">${esc(n)}</span>`).join('')}</div><p style="margin:0;font-size:14px"><span class="lab">Sugestão para o programa</span><br>${esc(p.sugestao)}</p></article>`).join('')}</div>`;
+}
+async function save(e){
+  const b=e.currentTarget;b.disabled=true;b.textContent='Salvando…';
+  const sources=Object.entries(people).map(([id,nome])=>({id,nome}));
+  const lit=v=>{const s=JSON.stringify(v);let tag='j';while(s.includes(`$${tag}$`))tag+='x';return `$${tag}$${s}$${tag}$::jsonb`};
+  try{await sql(`insert into public.turma_insights (status, model, sources, result, finished_at) values ('done', 'claude (assinatura da Nay)', ${lit(sources)}, ${lit(result)}, now()) returning id`);saved=true;b.textContent='Salvo no PERSEA'}
+  catch(err){b.disabled=false;b.textContent='Salvar no PERSEA';$('status').innerHTML=`<span class="err">${esc(fail(err,MCP_MSG))}</span>`}
+}
+
+(async()=>{
+  try{[mcp,sample]=await Promise.all([window.claude?.use?.('mcp'),window.claude?.use?.('sample')])}catch(e){}
+  const b=$('run');
+  if(!mcp||!sample){b.textContent='Indisponível';$('status').textContent='Abra esta página no claude.ai, com o conector do Supabase conectado, para rodar a análise.';return}
+  b.disabled=false;b.textContent='Analisar as transcrições reais';$('status').textContent='Pronto. A análise leva alguns minutos e usa a sua conta do Claude.';
+  b.onclick=runAll;
+  ['from','to'].forEach(id=>$(id).addEventListener('change',()=>{document.querySelectorAll('#quick button').forEach(x=>x.setAttribute('aria-pressed','false'));estimate()}));
+  $('quick').addEventListener('click',e=>{const q=e.target.closest('button');if(q)setQuick(Number(q.dataset.d))});
+  setQuick(7);
+})();
+}
+</script>
