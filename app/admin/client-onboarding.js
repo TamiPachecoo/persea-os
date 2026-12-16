@@ -2397,6 +2397,21 @@ async function markEncounterDone(def) {
   render();
 }
 
+// "✓ Concluído" on a booked meeting (Encontros e combinados and the
+// encounter window, Dez 2026): that meeting becomes Realizado and her
+// journey moves on.
+async function concludeMeeting(id, title) {
+  if (!id) return false;
+  if (!confirm(`Marcar ${title || 'este encontro'} como concluído para ${currentClient?.full_name || 'a aluna'}?`)) return false;
+  const { error } = await supabase.from('agenda_items').update({ status: 'completed' }).eq('id', id);
+  if (error) { toast(`Não foi possível concluir: ${error.message}`, { tone: 'error' }); return false; }
+  const n = encounterNumber(title);
+  if (n) await supabase.from('client_encounter_plans').update({ current_encounter: null }).eq('client_id', clientId).eq('current_encounter', n);
+  toast(`${title || 'Encontro'} concluído.`);
+  render();
+  return true;
+}
+
 // Encontros em dupla (Dez 2026): students from the same company who go
 // through the same encounters together. Linking (database functions
 // link_/unlink_encounter_partner) gives them one shared plan, and every
@@ -2822,6 +2837,7 @@ function encontrosTabHtml(encontros, imageProject = null) {
           <p class="text-xs text-white/40">${formatDateTime(m.item_date)}${isValidHttpUrl(m.online_link) ? ` · <a ${externalLinkAttrs(m.online_link)} class="btn-text" style="display:inline;">Meet ↗</a>` : ''}</p>
           ${!isAssistant ? `<a href="agenda.html?item=${m.id}" class="btn-text">Editar na agenda</a>` : ''}
         </div>
+        ${m.status === 'upcoming' ? `<button type="button" class="btn-primary mb-2" style="padding:7px 14px;font-size:12px;" data-meeting-done="${m.id}">✓ Concluído</button>` : ''}
         ${m.status === 'upcoming' && new Date(m.item_date) > new Date() ? `<button type="button" class="btn-text" style="font-size:12px;" data-notify-meeting="${m.id}">Avisar pelo WhatsApp →</button>` : ''}
         ${nextEncounterHtml(m, encontros)}
         ${sharedNotesHtml(m, fileUrls)}
@@ -2967,6 +2983,9 @@ function wireEncontrosTab(encontros) {
   content.querySelectorAll('[data-schedule-next]').forEach((btn) => btn.addEventListener('click', () => {
     const next = encontros.encounterDefs.find((d) => d.number === Number(btn.dataset.scheduleNext));
     if (next) openScheduleNextModal(next);
+  }));
+  content.querySelectorAll('[data-meeting-done]').forEach((btn) => btn.addEventListener('click', () => {
+    concludeMeeting(btn.dataset.meetingDone, meetingById.get(btn.dataset.meetingDone)?.title);
   }));
   content.querySelectorAll('[data-notify-meeting]').forEach((btn) => btn.addEventListener('click', () => {
     msgState = { ...msgState, kind: 'meeting', meetingId: btn.dataset.notifyMeeting, draft: null };
@@ -3492,6 +3511,7 @@ async function openEncounterDetailModal(def) {
           <span class="badge ${m.status === 'completed' ? 'badge-completed' : 'badge-progress'}">${m.status === 'completed' ? 'Realizado' : 'Agendado'}${m.confirmation_status === 'confirmed' ? ' · confirmado' : ''}</span>
         </div>
         <div class="flex gap-2 flex-wrap mt-2">
+          ${m.status === 'upcoming' ? `<button type="button" class="btn-primary" data-meeting-done="${m.id}" style="padding:6px 12px;font-size:12px;">✓ Concluído</button>` : ''}
           ${m.status === 'upcoming' && isValidHttpUrl(m.online_link) ? `<a ${externalLinkAttrs(m.online_link)} class="btn-ghost" style="padding:6px 12px;font-size:12px;">Entrar na reunião ↗</a>` : ''}
           ${files.map((f) => `<a ${externalLinkAttrs(f.url)} class="btn-ghost" style="padding:6px 12px;font-size:12px;">${f.label} ↗</a>`).join('')}
         </div>
@@ -3516,6 +3536,7 @@ async function openEncounterDetailModal(def) {
     </div>`;
   if (!el.isConnected) return;
   el.innerHTML = body;
+  el.querySelectorAll('[data-meeting-done]').forEach((b) => b.addEventListener('click', async () => { if (await concludeMeeting(b.dataset.meetingDone, meetings.find((m) => m.id === b.dataset.meetingDone)?.title)) close(); }));
   el.querySelector('[data-enc-schedule]')?.addEventListener('click', () => { close(); openScheduleNextModal(def); });
   el.querySelector('[data-enc-goto]')?.addEventListener('click', () => { close(); goTab('encontros'); });
   el.querySelector('[data-enc-edit]')?.addEventListener('click', () => { close(); openEncounterContentEditor(def.number); });

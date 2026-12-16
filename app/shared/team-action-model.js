@@ -32,6 +32,7 @@ import { getLatestAttempt } from './archetype-model.js';
 import { formatDateTime } from './ui.js';
 import { applicableEncounters, skippedPhaseSet, hasEncounterOverride } from './journey-skips.js';
 import { loadPlan, positionOf } from './encounter-journey.js';
+import { encounterNumber } from './encounter-materials.js';
 
 // Real gap found live (Ascensão da Marca): this whole module is built on
 // encounter_defs, the Persea-specific E1-E8 methodology table — a
@@ -112,8 +113,8 @@ export async function loadEncounterJourney(client, clientId) {
   if (!usesEncounterJourney(client)) return [];
   const [{ data: defs }, { data: completedMeetings }, { data: upcoming }, { data: questionnaire }, archetype, plan] = await Promise.all([
     supabase.from('encounter_defs').select('*').order('number', { ascending: true }),
-    supabase.from('agenda_items').select('id').eq('related_student_id', clientId).eq('type', 'individual_meeting').eq('status', 'completed'),
-    supabase.from('agenda_items').select('item_date').eq('related_student_id', clientId).eq('type', 'individual_meeting').eq('status', 'upcoming').order('item_date', { ascending: true }).limit(1).maybeSingle(),
+    supabase.from('agenda_items').select('id, title').eq('related_student_id', clientId).eq('type', 'individual_meeting').eq('status', 'completed'),
+    supabase.from('agenda_items').select('id, title, item_date').eq('related_student_id', clientId).eq('type', 'individual_meeting').eq('status', 'upcoming').order('item_date', { ascending: true }),
     supabase.from('questionnaires').select('status').eq('client_id', clientId).maybeSingle(),
     getLatestAttempt(clientId),
     loadPlan(clientId),
@@ -126,19 +127,35 @@ export async function loadEncounterJourney(client, clientId) {
   const pc = { ...client, _encounter_order: plan?.encounter_order, _included_encounters: plan?.included_encounters };
   const applicable = applicableEncounters(defs, pc);
   const chosen = hasEncounterOverride(pc);
-  const completedCount = positionOf(applicable, (completedMeetings || []).length, plan).index;
   const skipped = skippedPhaseSet(client);
   const rank = (def) => { const i = applicable.findIndex((d) => d.number === def.number); return i === -1 ? 100 + def.number : i; };
+  // Dez 2026: each meeting counts for the encounter in its title ("E3 — …"),
+  // so an encounter booked ahead of the next one shows as Agendado (with its
+  // date and ✓ Concluído) instead of "Mais adiante", and concluding E2
+  // before E1 doesn't mark E1 as done. Meetings without an E-number fill the
+  // earliest open places, as the plain count always did.
+  const done = new Set();
+  let untitledDone = 0;
+  (completedMeetings || []).forEach((m) => { const n = encounterNumber(m.title); if (n) done.add(n); else untitledDone += 1; });
+  applicable.forEach((d) => { if (untitledDone > 0 && !done.has(d.number)) { done.add(d.number); untitledDone -= 1; } });
+  // A manual "encontro atual" still wins: everything before it is done.
+  const manual = positionOf(applicable, 0, plan);
+  if (manual.overridden) applicable.slice(0, manual.index).forEach((d) => done.add(d.number));
+  const upcomingByNumber = new Map();
+  const untitledUpcoming = [];
+  (upcoming || []).forEach((m) => { const n = encounterNumber(m.title); if (!n) untitledUpcoming.push(m); else if (!upcomingByNumber.has(n)) upcomingByNumber.set(n, m); });
+  const nextDef = manual.overridden ? manual.def : applicable.find((d) => !done.has(d.number));
 
   return (defs || [])
     .filter((def) => (chosen ? applicable.some((d) => d.number === def.number) : client.tier === 'premium' || !def.premium_only))
     .sort((a, b) => rank(a) - rank(b))
     .map((def) => {
       if (!chosen && skipped.has(Number(def.phase))) return { ...def, status: 'skipped' };
-      const pos = applicable.findIndex((d) => d.number === def.number) + 1;
-      if (pos <= completedCount) return { ...def, status: 'completed' };
-      if (pos === completedCount + 1) {
-        if (upcoming) return { ...def, status: 'scheduled', scheduledAt: upcoming.item_date };
+      const booked = upcomingByNumber.get(def.number);
+      if (done.has(def.number) && !booked) return { ...def, status: 'completed' };
+      if (booked) return { ...def, status: 'scheduled', scheduledAt: booked.item_date, meetingId: booked.id };
+      if (nextDef && def.number === nextDef.number) {
+        if (untitledUpcoming[0]) return { ...def, status: 'scheduled', scheduledAt: untitledUpcoming[0].item_date, meetingId: untitledUpcoming[0].id };
         if (def.number === 1 && !intakeReady) return { ...def, status: 'waiting_on_client' };
         return { ...def, status: 'pending' };
       }
