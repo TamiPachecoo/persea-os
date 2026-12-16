@@ -964,11 +964,11 @@ function osEncounterPlanHtml(client, refs, plan, journey) {
       <div class="flex items-start justify-between gap-3 flex-wrap">
         <div>
           <h2 class="os-paper-title">Plano de encontros de ${escHtml(client.full_name.split(' ')[0])}</h2>
-          <p class="os-paper-sub">Tudo o que cada encontro oferece, na ordem em que ela vai passar por eles. Use ↑ ↓ para mudar a ordem só para ela, e “Personalizar para ela” para mudar o que é trabalhado, pedido e entregue em cada encontro. Sem personalização, vale o programa padrão. Ela vê apenas “Encontro 1, 2, 3…”, nesta ordem.</p>
+          <p class="os-paper-sub">Tudo o que cada encontro oferece, na ordem em que ela vai passar por eles. Use ↑ ↓ para mudar a ordem só para ela (salva na hora), e “Personalizar para ela” para mudar o que é trabalhado, pedido e entregue em cada encontro. Sem personalização, vale o programa padrão. Ela vê apenas “Encontro 1, 2, 3…”, nesta ordem.</p>
         </div>
         <span class="os-plan-tag">${custom ? 'Ordem personalizada' : 'Ordem padrão'}</span>
       </div>
-      <form id="encounter-plan" class="mt-4">
+      <form id="encounter-plan" class="mt-4" data-autosave>
         <div id="enc-order-list">
           ${seq.map((d, i) => {
             const j = byNumber.get(d.number) || {};
@@ -1016,7 +1016,7 @@ function osEncounterPlanHtml(client, refs, plan, journey) {
           </div>
           <div class="flex gap-2 flex-wrap">
             ${custom ? '<button type="button" id="encounter-plan-reset" class="os-paper-btn">Voltar à ordem padrão</button>' : ''}
-            <button type="submit" class="btn-primary" style="padding:9px 18px;font-size:12.5px;">Salvar ordem</button>
+            <span class="os-paper-sub" style="font-size:12px;">↑ ↓ e “Encontro atual” salvam na hora.</span>
           </div>
         </div>
       </form>
@@ -1096,21 +1096,44 @@ function wireEncounterTrack(root) {
     if (b.dataset.orderMove === '-1' && row.previousElementSibling) listEl.insertBefore(row, row.previousElementSibling);
     if (b.dataset.orderMove === '1' && row.nextElementSibling) listEl.insertBefore(row.nextElementSibling, row);
     refreshButtons();
+    if (autosave) saveNow();
   });
-  const save = async (order, current) => {
+  const save = async (order, current, msg = 'Ordem dos encontros salva — já aparece assim no app e para a equipe.') => {
     const { error } = await savePlan(clientId, { encounterOrder: order, currentEncounter: current }, profile.id);
     if (error) { toast(`Não foi possível salvar: ${error.message}`, { tone: 'error' }); return false; }
-    toast('Ordem dos encontros salva — já aparece assim no app e para a equipe.');
+    toast(msg);
     render();
     return true;
   };
+  // Plano de encontros (Dez 2026): ↑ ↓ and "Encontro atual" save on the
+  // spot. Before, they only moved the rows on screen until "Salvar ordem";
+  // any other click (Tirar, Incluir, Agendar, Personalizar) redrew the page
+  // and the new order was lost without a word.
+  const autosave = form.hasAttribute('data-autosave');
+  const readOrder = () => {
+    const order = [...listEl.querySelectorAll('[data-order-number]')].map((r) => Number(r.dataset.orderNumber));
+    return order.every((n, i) => i === 0 || n > order[i - 1]) ? null : order;
+  };
+  let saveTimer = null;
+  const saveNow = () => {
+    clearTimeout(saveTimer);
+    listEl.style.opacity = '0.6';
+    saveTimer = setTimeout(() => {
+      save(readOrder(), Number(new FormData(form).get('current_encounter')) || null, 'Ordem salva.').then((ok) => { if (!ok) listEl.style.opacity = ''; });
+    }, 700);
+  };
+  if (autosave) {
+    form.querySelector('[name=current_encounter]')?.addEventListener('change', () => {
+      save(readOrder(), Number(new FormData(form).get('current_encounter')) || null, 'Encontro atual salvo.');
+    });
+  }
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const order = [...listEl.querySelectorAll('[data-order-number]')].map((r) => Number(r.dataset.orderNumber));
     const isDefault = order.every((n, i) => i === 0 || n > order[i - 1]);
     const current = Number(new FormData(form).get('current_encounter')) || null;
-    const btn = form.querySelector('[type=submit]'); btn.disabled = true;
-    if (!(await save(isDefault ? null : order, current))) btn.disabled = false;
+    const btn = form.querySelector('[type=submit]'); if (btn) btn.disabled = true;
+    if (!(await save(isDefault ? null : order, current)) && btn) btn.disabled = false;
   });
   form.querySelector('#encounter-plan-reset')?.addEventListener('click', async () => {
     if (!confirm('Voltar à ordem padrão (E1, E2, E3…) neste cadastro?')) return;
